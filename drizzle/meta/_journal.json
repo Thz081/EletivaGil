@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1773101299232,
+      "tag": "0000_odd_warpath",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1773101435688,
+      "tag": "0001_lying_stardust",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1773161359679,
+      "tag": "0002_messy_cloak",
+      "breakpoints": true
+    }
+  ]
+}
