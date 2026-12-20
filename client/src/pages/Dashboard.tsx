@@ -1,0 +1,361 @@
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
+import { trpc } from "@/lib/trpc";
+import { useStudentAuth } from "@/hooks/useStudentAuth";
+import { useVacancies } from "@/hooks/useVacancies";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  GraduationCap, LogOut, BookOpen, Users, CheckCircle2,
+  XCircle, AlertCircle, Clock, Lock,
+} from "lucide-react";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
+
+// ─── Barra de vagas ──────────────────────────────────────────────────────────
+function VacancyBar({ enrolled, max }: { enrolled: number; max: number }) {
+  const pct = Math.min((enrolled / max) * 100, 100);
+  const color = pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-yellow-500" : "bg-primary";
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-xs text-muted-foreground">
+        <span>{enrolled} inscritos</span>
+        <span className={pct >= 100 ? "text-destructive font-medium" : ""}>{max - enrolled} vagas</span>
+      </div>
+      <div className="h-2 rounded-full bg-muted overflow-hidden">
+        <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+// ─── Card da eletiva em que o aluno está inscrito (destaque) ─────────────────
+function EnrolledCard({
+  elective,
+  enrolledCount,
+  maxStudents,
+  onUnenroll,
+  isLoading,
+  periodOpen,
+}: {
+  elective: { id: number; name: string; teacherName: string; description?: string | null };
+  enrolledCount: number;
+  maxStudents: number;
+  onUnenroll: () => void;
+  isLoading: boolean;
+  periodOpen: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border-2 border-primary bg-primary/5 p-5 shadow-md animate-slide-up">
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex-1">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center flex-shrink-0">
+              <CheckCircle2 className="w-4 h-4 text-white" />
+            </div>
+            <span className="text-xs font-semibold text-primary uppercase tracking-wide">Sua inscrição</span>
+          </div>
+          <h3 className="font-bold text-foreground text-lg leading-tight mt-1">{elective.name}</h3>
+          <p className="text-sm text-muted-foreground mt-0.5">{elective.teacherName}</p>
+          {elective.description && (
+            <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{elective.description}</p>
+          )}
+        </div>
+        <Badge className="bg-primary text-white border-0 flex-shrink-0">Inscrito ✓</Badge>
+      </div>
+
+      <VacancyBar enrolled={enrolledCount} max={maxStudents} />
+
+      {periodOpen && (
+        <div className="mt-4 pt-4 border-t border-primary/20">
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full text-destructive border-destructive/30 hover:bg-destructive/5 hover:text-destructive"
+            onClick={onUnenroll}
+            disabled={isLoading}
+          >
+            Cancelar inscrição
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Card de eletiva disponível ───────────────────────────────────────────────
+function AvailableCard({
+  elective,
+  isFull,
+  enrolledCount,
+  maxStudents,
+  onEnroll,
+  isLoading,
+}: {
+  elective: { id: number; name: string; teacherName: string; description?: string | null };
+  isFull: boolean;
+  enrolledCount: number;
+  maxStudents: number;
+  onEnroll: () => void;
+  isLoading: boolean;
+}) {
+  return (
+    <div className={`rounded-xl border p-4 bg-white shadow-sm animate-slide-up ${isFull ? "opacity-60" : ""}`}>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 mb-1">
+            {isFull ? (
+              <XCircle className="w-3.5 h-3.5 text-destructive flex-shrink-0" />
+            ) : (
+              <BookOpen className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+            )}
+            <h3 className="font-semibold text-foreground text-sm leading-tight">{elective.name}</h3>
+          </div>
+          <p className="text-xs text-muted-foreground">{elective.teacherName}</p>
+          {elective.description && (
+            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed line-clamp-2">
+              {elective.description}
+            </p>
+          )}
+        </div>
+        <Badge variant={isFull ? "destructive" : "outline"} className="text-xs flex-shrink-0">
+          {isFull ? "Lotada" : "Disponível"}
+        </Badge>
+      </div>
+
+      <VacancyBar enrolled={enrolledCount} max={maxStudents} />
+
+      <div className="mt-3 pt-3 border-t border-border/60">
+        {isFull ? (
+          <Button variant="outline" size="sm" className="w-full" disabled>
+            Vagas esgotadas
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            className="w-full pe-gradient border-0 hover:opacity-90"
+            onClick={onEnroll}
+            disabled={isLoading}
+          >
+            Inscrever-se
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Banner de período fechado ────────────────────────────────────────────────
+function ClosedPeriodBanner({ period }: { period?: { startDate: string | Date; endDate: string | Date } | null }) {
+  const now = new Date();
+  const start = period?.startDate ? new Date(period.startDate) : null;
+
+  const msg = start && start > now
+    ? `As inscrições abrem em ${format(start, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}.`
+    : "O período de inscrições está encerrado.";
+
+  return (
+    <Alert className="border-amber-300 bg-amber-50 mb-6">
+      <Lock className="w-4 h-4 text-amber-600" />
+      <AlertDescription className="text-amber-800 font-medium">
+        ⏰ {msg} Entre em contato com a coordenação para mais informações.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+// ─── Dashboard principal ──────────────────────────────────────────────────────
+export default function Dashboard() {
+  const [, navigate] = useLocation();
+  const { student, isLoading: authLoading } = useStudentAuth();
+  const logoutMutation = trpc.studentAuth.logout.useMutation({
+    onSuccess: () => navigate("/login"),
+  });
+  const { vacancies = [] } = useVacancies();
+  const utils = trpc.useUtils();
+
+  useEffect(() => {
+    if (!authLoading && !student) navigate("/login");
+  }, [authLoading, student, navigate]);
+
+  const year = (student as any)?.classroom?.year ?? 1;
+  const limit = ELECTIVE_LIMITS[year] ?? 1;
+  const classroomName = (student as any)?.classroom?.name ?? "";
+  const classroomColorHex = (student as any)?.classroom?.colorHex ?? "#2980B9";
+
+  const { data: electives = [], isLoading: electivesLoading } = trpc.electives.listByYear.useQuery(
+    { year },
+    { enabled: !!student }
+  );
+
+  const { data: myEnrollment } = trpc.electives.myEnrollment.useQuery(undefined, { enabled: !!student });
+  const { data: enrollmentPeriod } = trpc.electives.enrollmentPeriod.useQuery(undefined, { enabled: !!student });
+  const { data: isEnrollmentOpen } = trpc.electives.isEnrollmentOpen.useQuery(undefined, { enabled: !!student });
+
+  const enrollMutation = trpc.enrollment.enroll.useMutation({
+    onSuccess: async () => {
+      await utils.electives.myEnrollment.invalidate();
+      toast.success("Inscrição realizada com sucesso! ✓");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const unenrollMutation = trpc.enrollment.unenroll.useMutation({
+    onSuccess: async () => {
+      await utils.electives.myEnrollment.invalidate();
+      toast.success("Inscrição cancelada.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const isActionLoading = enrollMutation.isPending || unenrollMutation.isPending;
+  const enrolledElectiveId = myEnrollment?.electiveId ?? null;
+
+  // Separa eletiva inscrita das outras
+  const enrolledElective = electives.find((e) => e.id === enrolledElectiveId) ?? null;
+  const otherElectives = electives.filter((e) => e.id !== enrolledElectiveId);
+
+  function getVacancyData(electiveId: number, maxStudents: number) {
+    const fromWs = (vacancies as any[])?.[electiveId] ?? null;
+    return {
+      enrolled: fromWs?.enrolledCount ?? 0,
+      max: maxStudents,
+      isFull: fromWs?.isFull ?? false,
+    };
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">Carregando...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!student) return null;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      {/* Header */}
+      <header className="pe-gradient shadow-md">
+        <div className="container flex items-center justify-between h-14 px-4">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
+              <GraduationCap className="w-5 h-5 text-white" />
+            </div>
+            <h1 className="text-white font-bold text-base font-heading">ELETIVA GIL</h1>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-white hover:bg-white/10 hover:text-white gap-1.5 h-8"
+            onClick={() => logoutMutation.mutate()}
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline text-sm">Sair</span>
+          </Button>
+        </div>
+      </header>
+
+      <main className="flex-1 container px-4 py-6 max-w-2xl mx-auto">
+
+        {/* Saudação + turma */}
+        <div className="mb-6 flex items-center gap-3">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 text-white font-bold text-xs"
+            style={{ backgroundColor: classroomColorHex }}
+          >
+            {classroomName.slice(0, 2)}
+          </div>
+          <div>
+            <p className="font-bold text-foreground leading-tight">
+              {(student as any)?.name?.split(" ")[0]}
+            </p>
+            <p className="text-xs text-muted-foreground">{classroomName} · {year}° ano</p>
+          </div>
+        </div>
+
+        {/* Banner de período fechado */}
+        {isEnrollmentOpen === false && (
+          <ClosedPeriodBanner period={enrollmentPeriod as any} />
+        )}
+
+        {/* Eletiva inscrita — em destaque */}
+        {enrolledElective && (
+          <div className="mb-6">
+            <EnrolledCard
+              elective={enrolledElective}
+              enrolledCount={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).enrolled}
+              maxStudents={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).max}
+              onUnenroll={() => unenrollMutation.mutate(undefined as any)}
+              isLoading={isActionLoading}
+              periodOpen={!!isEnrollmentOpen}
+            />
+          </div>
+        )}
+
+        {/* Outras eletivas */}
+        {!electivesLoading && otherElectives.length > 0 && (
+          <div>
+            {enrolledElective ? (
+              <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">
+                Outras eletivas disponíveis
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">
+                Escolha uma eletiva
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {otherElectives.map((e) => {
+                const v = getVacancyData(e.id, e.maxStudents);
+                return (
+                  <AvailableCard
+                    key={e.id}
+                    elective={e}
+                    isFull={v.isFull}
+                    enrolledCount={v.enrolled}
+                    maxStudents={v.max}
+                    onEnroll={() => enrollMutation.mutate({ electiveId: e.id })}
+                    isLoading={isActionLoading}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Estado vazio — sem eletivas para o ano */}
+        {!electivesLoading && electives.length === 0 && (
+          <div className="text-center py-12">
+            <BookOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+            <p className="text-muted-foreground">Nenhuma eletiva disponível para o seu ano.</p>
+          </div>
+        )}
+
+        {/* Loading */}
+        {electivesLoading && (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-32 rounded-xl bg-muted animate-pulse" />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <footer className="border-t border-border bg-white/80 py-3">
+        <div className="container px-4 text-center text-xs text-muted-foreground">
+          © {new Date().getFullYear()} ETE ADVOGADO JOSÉ DAVID GIL RODRIGUES — ELETIVA GIL. Governo do Estado de Pernambuco — Secretaria de Educação.
+        </div>
+      </footer>
+    </div>
+  );
+}
