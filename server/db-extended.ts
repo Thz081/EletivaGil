@@ -1,0 +1,161 @@
+import { drizzle } from "drizzle-orm/mysql2";
+import { and, eq, gt, lt } from "drizzle-orm";
+import {
+  enrollmentPeriods,
+  electives,
+  enrollments,
+  students,
+  auditLogs,
+  type InsertEnrollmentPeriod,
+  type EnrollmentPeriod,
+  type InsertElective,
+} from "../drizzle/schema";
+import { getDb } from "./db";
+
+// ─── Enrollment Period Functions ─────────────────────────────────────────────
+export async function getEnrollmentPeriodByYear(year: number): Promise<EnrollmentPeriod | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db
+    .select()
+    .from(enrollmentPeriods)
+    .where(and(eq(enrollmentPeriods.year, year), eq(enrollmentPeriods.isActive, true)))
+    .limit(1);
+  return result[0] ?? undefined;
+}
+
+export async function isEnrollmentPeriodActive(year: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const now = new Date();
+  const period = await db
+    .select()
+    .from(enrollmentPeriods)
+    .where(
+      and(
+        eq(enrollmentPeriods.year, year),
+        eq(enrollmentPeriods.isActive, true),
+        lt(enrollmentPeriods.startDate, now),
+        gt(enrollmentPeriods.endDate, now)
+      )
+    )
+    .limit(1);
+  return period.length > 0;
+}
+
+export async function getAllEnrollmentPeriods(): Promise<EnrollmentPeriod[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(enrollmentPeriods);
+}
+
+export async function createEnrollmentPeriod(data: InsertEnrollmentPeriod): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(enrollmentPeriods).values(data);
+}
+
+export async function updateEnrollmentPeriod(
+  id: number,
+  data: Partial<Pick<EnrollmentPeriod, "startDate" | "endDate" | "isActive">>
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(enrollmentPeriods).set(data).where(eq(enrollmentPeriods.id, id));
+}
+
+// ─── Elective Extended Functions ─────────────────────────────────────────────
+export async function createElectiveExtended(data: InsertElective): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not initialized");
+  const result = await db.insert(electives).values(data);
+  return result[0].insertId;
+}
+
+export async function deleteElective(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  // First delete all enrollments for this elective
+  await db.delete(enrollments).where(eq(enrollments.electiveId, id));
+  // Then delete the elective
+  await db.delete(electives).where(eq(electives.id, id));
+}
+
+export async function getElectivesByYearAndTrack(year: number, track: "ADM" | "DS"): Promise<any[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(electives)
+    .where(and(eq(electives.year, year), eq(electives.track, track), eq(electives.isActive, true)));
+}
+
+// ─── Student Enrollment Management ───────────────────────────────────────────
+export async function getStudentEnrollment(studentId: number): Promise<any | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db
+    .select({
+      enrollmentId: enrollments.id,
+      electiveId: enrollments.electiveId,
+      electiveName: electives.name,
+      teacherName: electives.teacherName,
+      enrolledAt: enrollments.enrolledAt,
+    })
+    .from(enrollments)
+    .innerJoin(electives, eq(enrollments.electiveId, electives.id))
+    .where(eq(enrollments.studentId, studentId))
+    .limit(1);
+  return result[0] ?? undefined;
+}
+
+export async function moveStudentToElective(studentId: number, newElectiveId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  // Get current enrollment
+  const currentEnrollment = await db
+    .select()
+    .from(enrollments)
+    .where(eq(enrollments.studentId, studentId))
+    .limit(1);
+
+  if (currentEnrollment.length > 0) {
+    // Delete current enrollment
+    await db.delete(enrollments).where(eq(enrollments.studentId, studentId));
+  }
+
+  // Create new enrollment
+  await db.insert(enrollments).values({ studentId, electiveId: newElectiveId });
+}
+
+export async function removeStudentFromElective(studentId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(enrollments).where(eq(enrollments.studentId, studentId));
+}
+
+// ─── Audit Log Functions ────────────────────────────────────────────────────
+export async function logAuditAction(
+  action: string,
+  adminId: number | undefined,
+  targetId: number | undefined,
+  targetType: string,
+  details?: any
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(auditLogs).values({
+    action,
+    adminId,
+    targetId,
+    targetType,
+    details: details ? JSON.stringify(details) : null,
+  });
+}
+
+export async function getAuditLogs(limit = 100): Promise<any[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(auditLogs).orderBy(auditLogs.createdAt).limit(limit);
+}
