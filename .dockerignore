@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+node_modules
+dist
+ssl
+Backup.*
+server/seed.ts
+client/public/__manus__
+*.sqlite*
+*.zip
