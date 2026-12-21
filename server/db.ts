@@ -204,10 +204,23 @@ export async function getAllEnrollmentCounts(): Promise<Record<number, number>> 
   return counts;
 }
 
-export async function enrollStudent(studentId: number, electiveId: number): Promise<void> {
+export async function enrollStudent(studentId: number, electiveId: number) {
   const db = await getDb();
-  if (!db) return;
-  await db.insert(enrollments).values({ studentId, electiveId });
+  if (!db) throw new Error("Banco indisponível");
+
+  return db.transaction(async tx => {
+    // A primeira leitura comum deve acontecer só depois de obter o bloqueio.
+    const [elective] = await tx.select().from(electives)
+      .where(eq(electives.id, electiveId)).for("update");
+    if (!elective?.isActive) return "unavailable" as const;
+
+    const [row] = await tx.select({ total: sql<number>`count(*)` })
+      .from(enrollments).where(eq(enrollments.electiveId, electiveId));
+    if (Number(row.total) >= elective.maxStudents) return "full" as const;
+
+    await tx.insert(enrollments).values({ studentId, electiveId });
+    return "enrolled" as const;
+  });
 }
 
 export async function unenrollStudent(studentId: number, electiveId: number): Promise<void> {

@@ -10,7 +10,6 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import {
-  countEnrollmentsByElective,
   createStudentSession,
   deleteStudentSession,
   enrollStudent,
@@ -309,16 +308,17 @@ export const appRouter = router({
           });
         }
 
-        // Check capacity
-        const count = await countEnrollmentsByElective(input.electiveId);
-        if (count >= elective.maxStudents) {
+        const result = await enrollStudent(student.id, input.electiveId);
+        if (result === "unavailable") {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Eletiva indisponível" });
+        }
+        if (result === "full") {
           throw new TRPCError({
             code: "CONFLICT",
-            message: `A eletiva "${elective.name}" está com vagas esgotadas (${elective.maxStudents}/${elective.maxStudents})`,
+            message: `A eletiva "${elective.name}" está com vagas esgotadas`,
           });
         }
 
-        await enrollStudent(student.id, input.electiveId);
         await broadcast();
         return { success: true };
       }),
