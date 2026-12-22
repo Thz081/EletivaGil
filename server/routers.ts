@@ -44,6 +44,7 @@ import {
   updateEnrollmentPeriod,
 } from "./db-extended";
 import { adminExtendedRouter } from "./routers-extended";
+import { limparFalhas, minutosDeEspera, registrarFalha } from "./login-limit";
 
 // Lazy import to avoid circular dependency at module load time
 async function broadcast() {
@@ -75,13 +76,23 @@ export const appRouter = router({
     login: publicProcedure
       .input(
         z.object({
-          matricula: z.string().min(1),
+          matricula: z.string().min(1).max(20),
           birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato: AAAA-MM-DD"),
         })
       )
       .mutation(async ({ input, ctx }) => {
-        const student = await getStudentByMatricula(input.matricula.trim().toUpperCase());
+        const matricula = input.matricula.trim().toUpperCase();
+        const espera = minutosDeEspera(matricula);
+        if (espera > 0) {
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: `Muitas tentativas. Aguarde ${espera} min e tente de novo.`,
+          });
+        }
+
+        const student = await getStudentByMatricula(matricula);
         if (!student) {
+          registrarFalha(matricula);
           throw new TRPCError({ code: "NOT_FOUND", message: "Matrícula não encontrada" });
         }
 
@@ -116,9 +127,11 @@ export const appRouter = router({
         }
 
         if (storedDate !== input.birthDate) {
+          registrarFalha(matricula);
           throw new TRPCError({ code: "UNAUTHORIZED", message: "Data de nascimento incorreta" });
         }
 
+        limparFalhas(matricula);
         const token = nanoid(48);
         const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000); // 8h
         await createStudentSession(student.id, token, expiresAt);
