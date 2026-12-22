@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/mysql2";
-import { and, asc, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
 import {
   enrollmentPeriods,
   electives,
@@ -162,5 +162,5 @@ export async function logAuditAction(
 export async function getAuditLogs(limit = 100): Promise<any[]> {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(auditLogs).orderBy(auditLogs.createdAt).limit(limit);
+  return db.select().from(auditLogs).orderBy(desc(auditLogs.id)).limit(limit);
 }
