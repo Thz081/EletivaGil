@@ -52,7 +52,7 @@ function GovBar() {
             className="h-6 w-auto object-contain rounded shadow-sm"
             onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
           />
-          <span className="text-white/50 text-[10px] hidden md:block">PE</span>
+          <span className="text-white/80 text-[10px] hidden md:block">PE</span>
         </div>
       </div>
     </div>
@@ -125,7 +125,7 @@ export default function Login() {
               <h1 className="text-white font-black text-xl tracking-tight leading-none">
                 ELETIVA GIL
               </h1>
-              <p className="text-white/55 text-[11px] tracking-wide mt-0.5">
+              <p className="text-white/80 text-[11px] tracking-wide mt-0.5">
                 ETE GIL RODRIGUES · Sistema de Inscrições
               </p>
             </div>
@@ -139,7 +139,7 @@ export default function Login() {
                 style={{ background: c === PE.blue ? "white" : c }}
               />
             ))}
-            <span className="ml-2 text-white/50 text-xs">Secretaria de Educação</span>
+            <span className="ml-2 text-white/80 text-xs">Secretaria de Educação</span>
           </div>
         </div>
       </header>
@@ -162,7 +162,7 @@ export default function Login() {
                 Inscreva-se na<br />
                 <span style={{ color: PE.blue }}>sua eletiva</span>
               </h2>
-              <p className="text-gray-500 mt-3 text-sm leading-relaxed max-w-sm">
+              <p className="text-gray-600 mt-3 text-sm leading-relaxed max-w-sm">
                 Acesse com sua matrícula e data de nascimento para ver e se inscrever na eletiva do seu ano.
               </p>
             </div>
@@ -179,7 +179,7 @@ export default function Login() {
                     <Icon className="w-4 h-4" style={{ color: PE.blue }} />
                   </div>
                   <p className="text-2xl font-black" style={{ color: PE.blue }}>{value}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{label}</p>
+                  <p className="text-xs text-gray-600 mt-0.5">{label}</p>
                 </div>
               ))}
             </div>
@@ -200,7 +200,7 @@ export default function Login() {
               <img src="/images/bandeira.png" alt="Bandeira PE" className="h-9 w-auto object-contain rounded"
                 onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
               <div>
-                <p className="text-xs text-gray-400">Sistema oficial da</p>
+                <p className="text-xs text-gray-600">Sistema oficial da</p>
                 <p className="text-sm font-bold" style={{ color: PE.blue }}>ETE GIL RODRIGUES</p>
               </div>
             </div>
@@ -217,7 +217,7 @@ export default function Login() {
                 </div>
                 <div>
                   <h3 className="text-white font-bold text-lg leading-tight">Acesso do Aluno</h3>
-                  <p className="text-white/60 text-xs mt-0.5">Entre com seus dados escolares</p>
+                  <p className="text-white/80 text-xs mt-0.5">Entre com seus dados escolares</p>
                 </div>
               </div>
             </div>
@@ -288,7 +288,7 @@ export default function Login() {
               </button>
 
               {/* Link admin */}
-              <p className="text-xs text-center text-gray-400 pt-1">
+              <p className="text-xs text-center text-gray-600 pt-1">
                 Acesso administrativo?{" "}
                 <a href="/admin" className="font-semibold hover:underline" style={{ color: PE.blue }}>
                   Painel Admin
@@ -316,7 +316,7 @@ export default function Login() {
             <p className="text-white font-semibold text-xs tracking-wide">
               ETE ADVOGADO JOSÉ DAVID GIL RODRIGUES
             </p>
-            <p className="text-white/50 text-[11px] mt-0.5">
+            <p className="text-white/80 text-[11px] mt-0.5">
               Governo do Estado de Pernambuco — Secretaria de Educação
             </p>
           </div>

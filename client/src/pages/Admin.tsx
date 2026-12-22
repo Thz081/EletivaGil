@@ -86,7 +86,7 @@ function PeriodCard({ period, onToggle, onEdit }: { period: EnrollmentPeriod; on
               {st.icon}{st.label}
             </span>
           </div>
-          <div className="space-y-1.5 text-sm text-gray-500">
+          <div className="space-y-1.5 text-sm text-gray-600">
             <div className="flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
               <span><span className="font-medium text-gray-700">Início:</span> {fmtDate(period.startDate)}</span>
@@ -200,7 +200,7 @@ function PeriodsTab() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-bold text-lg text-gray-900">Períodos de Inscrição</h3>
-          <p className="text-sm text-gray-400 mt-0.5">Gerencie quando cada ano pode se inscrever</p>
+          <p className="text-sm text-gray-600 mt-0.5">Gerencie quando cada ano pode se inscrever</p>
         </div>
         <Button className="rounded-xl border-0 text-white font-semibold" style={{ background: PE.blue }} onClick={() => setShowForm(true)}>
           <Plus className="w-4 h-4 mr-1.5" />Novo Período
@@ -211,7 +211,7 @@ function PeriodsTab() {
         <div className="text-center py-14 border-2 border-dashed border-gray-200 rounded-2xl">
           <Calendar className="w-12 h-12 mx-auto mb-4 text-gray-300" />
           <p className="font-bold text-gray-700">Nenhum período cadastrado</p>
-          <p className="text-sm text-gray-400 mt-1 mb-5">Sem período ativo os alunos não conseguem se inscrever</p>
+          <p className="text-sm text-gray-600 mt-1 mb-5">Sem período ativo os alunos não conseguem se inscrever</p>
           <Button className="rounded-xl border-0 text-white" style={{ background: PE.blue }} onClick={() => setShowForm(true)}>
             <Plus className="w-4 h-4 mr-2" />Criar primeiro período
           </Button>
@@ -221,7 +221,7 @@ function PeriodsTab() {
           <div key={year}>
             <h4 className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: PE.blue }}>{year}° Ano</h4>
             {byYear[year].length === 0
-              ? <div className="border-2 border-dashed border-gray-100 rounded-xl p-4 text-center text-xs text-gray-400">Sem períodos para o {year}° ano</div>
+              ? <div className="border-2 border-dashed border-gray-100 rounded-xl p-4 text-center text-xs text-gray-600">Sem períodos para o {year}° ano</div>
               : <div className="space-y-3">{byYear[year].map(p => <PeriodCard key={p.id} period={p} onToggle={() => toggleM.mutate({ id: p.id, isActive: !p.isActive })} onEdit={() => setEditing(p)} />)}</div>
             }
           </div>
@@ -353,7 +353,7 @@ function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveI
         {isLoading ? (
           <div className="flex items-center justify-center py-10"><Loader2 className="w-6 h-6 animate-spin" style={{ color: PE.blue }} /></div>
         ) : students.length === 0 ? (
-          <div className="text-center py-10 text-gray-400"><Users className="w-10 h-10 mx-auto mb-3 opacity-20" /><p>Nenhum aluno inscrito</p></div>
+          <div className="text-center py-10 text-gray-600"><Users className="w-10 h-10 mx-auto mb-3 opacity-20" /><p>Nenhum aluno inscrito</p></div>
         ) : (
           <Table>
             <TableHeader>
@@ -362,11 +362,11 @@ function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveI
             <TableBody>
               {students.map((s, i) => (
                 <TableRow key={s.enrollmentId}>
-                  <TableCell className="text-gray-400 text-sm">{i + 1}</TableCell>
+                  <TableCell className="text-gray-600 text-sm">{i + 1}</TableCell>
                   <TableCell className="font-medium">{s.studentName}</TableCell>
                   <TableCell className="font-mono text-sm">{s.studentMatricula}</TableCell>
                   <TableCell>{s.classroom && <span className="classroom-badge" style={{ backgroundColor: s.classroom.colorHex }}>{s.classroom.name}</span>}</TableCell>
-                  <TableCell className="text-xs text-gray-400">{new Date(s.enrolledAt).toLocaleDateString("pt-BR")}</TableCell>
+                  <TableCell className="text-xs text-gray-600">{new Date(s.enrolledAt).toLocaleDateString("pt-BR")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -388,13 +388,13 @@ function ElectiveRow({ elective, onEdit, onViewStudents, onToggle, isLoading }: 
           {elective.name}
           {!elective.isActive && <Badge variant="outline" className="ml-2 text-[10px] py-0 px-1.5">Desativada</Badge>}
         </p>
-        {elective.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{elective.description}</p>}
+        {elective.description && <p className="text-xs text-gray-600 mt-0.5 line-clamp-1">{elective.description}</p>}
       </TableCell>
       <TableCell className="text-sm text-gray-600">{elective.track}</TableCell>
       <TableCell className="text-sm text-gray-600">{elective.teacherName}</TableCell>
       <TableCell>
         <div className="space-y-1.5 min-w-[120px]">
-          <div className="flex justify-between text-xs text-gray-400">
+          <div className="flex justify-between text-xs text-gray-600">
             <span>{elective.enrolledCount}/{elective.maxStudents}</span>
             {elective.isFull && <Badge variant="destructive" className="text-[10px] py-0 px-1.5">Lotada</Badge>}
           </div>
@@ -435,13 +435,13 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-bold text-base text-gray-900">{year}° Ano — Eletivas</h3>
-          <p className="text-xs text-gray-400">{yearElectives.length} eletiva(s)</p>
+          <p className="text-xs text-gray-600">{yearElectives.length} eletiva(s)</p>
         </div>
         <Badge variant="outline" className="text-xs">{yearElectives.reduce((a, e) => a + e.enrolledCount, 0)} inscritos</Badge>
       </div>
 
       {yearElectives.length === 0 ? (
-        <div className="text-center py-10 text-gray-400 border-2 border-dashed border-gray-100 rounded-2xl">
+        <div className="text-center py-10 text-gray-600 border-2 border-dashed border-gray-100 rounded-2xl">
           <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
           <p className="text-sm">Nenhuma eletiva para o {year}° ano</p>
         </div>
@@ -501,7 +501,7 @@ export default function Admin() {
             </div>
             <div>
               <h1 className="text-white font-black text-xl tracking-tight leading-none">ELETIVA GIL</h1>
-              <p className="text-white/55 text-[11px] tracking-wide mt-0.5">Painel Administrativo</p>
+              <p className="text-white/80 text-[11px] tracking-wide mt-0.5">Painel Administrativo</p>
             </div>
           </div>
         </header>
@@ -515,7 +515,7 @@ export default function Admin() {
                 </div>
                 <div>
                   <h2 className="text-white font-bold text-lg leading-tight">Acesso Admin</h2>
-                  <p className="text-white/60 text-xs">Painel de Gerenciamento</p>
+                  <p className="text-white/80 text-xs">Painel de Gerenciamento</p>
                 </div>
               </div>
             </div>
@@ -546,7 +546,7 @@ export default function Admin() {
               <img src="/images/governo.png" alt="" className="h-7 w-auto object-contain" onError={e => { (e.target as HTMLImageElement).style.display="none"; }} />
               <img src="/images/bandeira.png" alt="" className="h-6 w-auto object-contain rounded" onError={e => { (e.target as HTMLImageElement).style.display="none"; }} />
             </div>
-            <p className="text-white/50 text-xs">Governo do Estado de Pernambuco — Secretaria de Educação</p>
+            <p className="text-white/80 text-xs">Governo do Estado de Pernambuco — Secretaria de Educação</p>
           </div>
           <PEStripe h="4px" />
         </footer>
@@ -634,7 +634,7 @@ export default function Admin() {
             </div>
             <div>
               <h1 className="text-white font-black text-xl tracking-tight leading-none">ELETIVA GIL</h1>
-              <p className="text-white/55 text-[11px] tracking-wide mt-0.5 hidden sm:block">Painel Administrativo — ETE GIL RODRIGUES</p>
+              <p className="text-white/80 text-[11px] tracking-wide mt-0.5 hidden sm:block">Painel Administrativo — ETE GIL RODRIGUES</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -659,14 +659,14 @@ export default function Admin() {
             { label: "Eletivas", value: electives.filter(e => e.isActive).length, icon: BookOpen, color: PE.blue },
             { label: "Inscrições", value: totalEnrolled, icon: Users, color: PE.blue },
             { label: "Lotadas", value: electives.filter(e => e.isFull).length, icon: School, color: PE.red },
-            { label: "Vagas Livres", value: electives.filter(e => e.isActive).reduce((a, e) => a + Math.max(e.maxStudents - e.enrolledCount, 0), 0), icon: ChevronRight, color: "#16a34a" },
+            { label: "Vagas Livres", value: electives.filter(e => e.isActive).reduce((a, e) => a + Math.max(e.maxStudents - e.enrolledCount, 0), 0), icon: ChevronRight, color: "#15803d" },
           ].map(s => (
             <div key={s.label} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style={{ background: s.color + "15" }}>
                 <s.icon className="w-4 h-4" style={{ color: s.color }} />
               </div>
               <p className="text-2xl font-black" style={{ color: s.color }}>{s.value}</p>
-              <p className="text-xs text-gray-400">{s.label}</p>
+              <p className="text-xs text-gray-600">{s.label}</p>
             </div>
           ))}
         </div>
@@ -680,7 +680,7 @@ export default function Admin() {
             style={{ color: PE.blue, borderColor: PE.blue }} disabled={!report.length}>
             <FileText className="w-4 h-4 mr-2" />Exportar PDF
           </Button>
-          {!report.length && <p className="text-xs text-gray-400 self-center">Sem inscrições registradas</p>}
+          {!report.length && <p className="text-xs text-gray-600 self-center">Sem inscrições registradas</p>}
         </div>
 
         {/* Tabs */}
@@ -741,7 +741,7 @@ export default function Admin() {
           </div>
           <div className="text-center sm:text-right">
             <p className="text-white font-semibold text-xs tracking-wide">ETE ADVOGADO JOSÉ DAVID GIL RODRIGUES</p>
-            <p className="text-white/50 text-[11px] mt-0.5">Governo do Estado de Pernambuco — Secretaria de Educação</p>
+            <p className="text-white/80 text-[11px] mt-0.5">Governo do Estado de Pernambuco — Secretaria de Educação</p>
           </div>
         </div>
         <PEStripe h="4px" />
