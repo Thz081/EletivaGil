@@ -8,7 +8,8 @@ import { z } from "zod";
 import { classrooms, electives, enrollments, students } from "../drizzle/schema";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, getSessionStudent, getStudentToken, STUDENT_COOKIE, studentProcedure } from "./session";
 import {
   createStudentSession,
   deleteStudentSession,
@@ -54,50 +55,6 @@ async function broadcast() {
 
 // ─── Elective limits per year (UPDATED: Each student can only have 1 elective) ──
 const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
-
-// ─── Student Auth Context ─────────────────────────────────────────────────────
-// We store student session in a separate cookie: "student_session"
-const STUDENT_COOKIE = "student_session";
-
-function getStudentFromCookies(req: any): string | undefined {
-  const raw = req.headers?.cookie ?? "";
-  const parts = raw.split(";").map((s: string) => s.trim());
-  for (const part of parts) {
-    const [key, ...rest] = part.split("=");
-    if (key?.trim() === STUDENT_COOKIE) return rest.join("=").trim();
-  }
-  return undefined;
-}
-
-// ─── Student-protected procedure ─────────────────────────────────────────────
-const studentProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  const token = getStudentFromCookies(ctx.req);
-  if (!token) throw new TRPCError({ code: "UNAUTHORIZED", message: "Não autenticado" });
-
-  const session = await getStudentSessionByToken(token);
-  if (!session || new Date() > session.expiresAt) {
-    throw new TRPCError({ code: "UNAUTHORIZED", message: "Sessão expirada" });
-  }
-
-  const student = await getStudentById(session.studentId);
-  if (!student) throw new TRPCError({ code: "UNAUTHORIZED", message: "Aluno não encontrado" });
-
-  return next({ ctx: { ...ctx, student } });
-});
-
-const adminProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  if (ctx.user?.role === "admin") return next();
-
-  const token = getStudentFromCookies(ctx.req);
-  if (token) {
-    const session = await getStudentSessionByToken(token);
-    if (session && session.expiresAt > new Date()) {
-      const student = await getStudentById(session.studentId);
-      if (student?.isAdmin) return next();
-    }
-  }
-  throw new TRPCError({ code: "FORBIDDEN", message: "Acesso restrito a administradores" });
-});
 
 // ─── App Router ───────────────────────────────────────────────────────────────
 export const appRouter = router({
@@ -181,20 +138,14 @@ export const appRouter = router({
       }),
 
     logout: publicProcedure.mutation(async ({ ctx }) => {
-      const token = getStudentFromCookies(ctx.req);
+      const token = getStudentToken(ctx.req);
       if (token) await deleteStudentSession(token);
       ctx.res.clearCookie(STUDENT_COOKIE, { path: "/" });
       return { success: true };
     }),
 
     me: publicProcedure.query(async ({ ctx }) => {
-      const token = getStudentFromCookies(ctx.req);
-      if (!token) return null;
-
-      const session = await getStudentSessionByToken(token);
-      if (!session || new Date() > session.expiresAt) return null;
-
-      const student = await getStudentById(session.studentId);
+      const student = await getSessionStudent(ctx.req);
       if (!student) return null;
 
       const classroomData = await getClassroomById(student.classroomId);
@@ -232,14 +183,14 @@ export const appRouter = router({
     }),
 
     myEnrollment: studentProcedure.query(async ({ ctx }) => {
-      const student = (ctx as any).student;
+      const { student } = ctx;
       const enrollment = await getStudentEnrollment(student.id);
       return enrollment ?? null;
     }),
 
     // Get enrollment period for the student's year
     enrollmentPeriod: studentProcedure.query(async ({ ctx }) => {
-      const student = (ctx as any).student;
+      const { student } = ctx;
       const classroom = await getClassroomById(student.classroomId);
       if (!classroom) return null;
       return getEnrollmentPeriodByYear(classroom.year);
@@ -247,7 +198,7 @@ export const appRouter = router({
 
     // Check if enrollment period is active
     isEnrollmentOpen: studentProcedure.query(async ({ ctx }) => {
-      const student = (ctx as any).student;
+      const { student } = ctx;
       const classroom = await getClassroomById(student.classroomId);
       if (!classroom) return false;
       return isEnrollmentPeriodActive(classroom.year);
@@ -259,7 +210,7 @@ export const appRouter = router({
     enroll: studentProcedure
       .input(z.object({ electiveId: z.number().int() }))
       .mutation(async ({ input, ctx }) => {
-        const student = (ctx as any).student;
+        const { student } = ctx;
         const classroom = await getClassroomById(student.classroomId);
         if (!classroom) throw new TRPCError({ code: "NOT_FOUND", message: "Turma não encontrada" });
 
@@ -326,7 +277,7 @@ export const appRouter = router({
     unenroll: studentProcedure
       .input(z.object({ electiveId: z.number().int() }))
       .mutation(async ({ input, ctx }) => {
-        const student = (ctx as any).student;
+        const { student } = ctx;
         const enrolled = await isStudentEnrolled(student.id, input.electiveId);
         if (!enrolled) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Você não está inscrito nesta eletiva" });
