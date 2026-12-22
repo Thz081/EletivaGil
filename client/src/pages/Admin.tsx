@@ -317,13 +317,16 @@ function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveI
 }
 
 /* ─── Elective Row ───────────────────────────────────────────────────────────── */
-function ElectiveRow({ elective, onEdit, onViewStudents }: { elective: ElectiveWithCount; onEdit: () => void; onViewStudents: () => void }) {
+function ElectiveRow({ elective, onEdit, onViewStudents, onToggle, isLoading }: { elective: ElectiveWithCount; onEdit: () => void; onViewStudents: () => void; onToggle: () => void; isLoading: boolean }) {
   const pct = Math.min((elective.enrolledCount / elective.maxStudents) * 100, 100);
   const barColor = pct >= 100 ? PE.red : pct >= 80 ? PE.yellow : PE.blue;
   return (
     <TableRow className="hover:bg-gray-50/70">
       <TableCell>
-        <p className="font-semibold text-sm text-gray-900">{elective.name}</p>
+        <p className="font-semibold text-sm text-gray-900">
+          {elective.name}
+          {!elective.isActive && <Badge variant="outline" className="ml-2 text-[10px] py-0 px-1.5">Desativada</Badge>}
+        </p>
         {elective.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{elective.description}</p>}
       </TableCell>
       <TableCell className="text-sm text-gray-600">{elective.teacherName}</TableCell>
@@ -346,6 +349,9 @@ function ElectiveRow({ elective, onEdit, onViewStudents }: { elective: ElectiveW
           <Button variant="ghost" size="sm" onClick={onEdit} className="h-8 px-2.5 rounded-lg text-xs hover:bg-gray-100">
             <Edit2 className="w-3.5 h-3.5 mr-1" />Editar
           </Button>
+          <Button variant="ghost" size="sm" onClick={onToggle} disabled={isLoading} className="h-8 px-2.5 rounded-lg text-xs hover:bg-gray-100">
+            {elective.isActive ? <><ToggleLeft className="w-3.5 h-3.5 mr-1" />Desativar</> : <><ToggleRight className="w-3.5 h-3.5 mr-1" />Ativar</>}
+          </Button>
         </div>
       </TableCell>
     </TableRow>
@@ -357,6 +363,10 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
   const [editingE, setEditingE] = useState<ElectiveWithCount | null>(null);
   const [viewingE, setViewingE] = useState<ElectiveWithCount | null>(null);
   const yearElectives = electives.filter(e => e.year === year);
+  const toggleM = trpc.admin.updateElective.useMutation({
+    onSuccess: () => { toast.success("Eletiva atualizada!"); onRefetch(); },
+    onError: e => toast.error(e.message),
+  });
 
   return (
     <div>
@@ -385,7 +395,7 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
               </TableRow>
             </TableHeader>
             <TableBody>
-              {yearElectives.map(e => <ElectiveRow key={e.id} elective={e} onEdit={() => setEditingE(e)} onViewStudents={() => setViewingE(e)} />)}
+              {yearElectives.map(e => <ElectiveRow key={e.id} elective={e} onEdit={() => setEditingE(e)} onViewStudents={() => setViewingE(e)} onToggle={() => toggleM.mutate({ id: e.id, isActive: !e.isActive })} isLoading={toggleM.isPending} />)}
             </TableBody>
           </Table>
         </div>
@@ -582,10 +592,10 @@ export default function Admin() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { label: "Eletivas", value: electives.length, icon: BookOpen, color: PE.blue },
+            { label: "Eletivas", value: electives.filter(e => e.isActive).length, icon: BookOpen, color: PE.blue },
             { label: "Inscrições", value: totalEnrolled, icon: Users, color: PE.blue },
             { label: "Lotadas", value: electives.filter(e => e.isFull).length, icon: School, color: PE.red },
-            { label: "Vagas Livres", value: electives.reduce((a, e) => a + (e.maxStudents - e.enrolledCount), 0), icon: ChevronRight, color: "#16a34a" },
+            { label: "Vagas Livres", value: electives.filter(e => e.isActive).reduce((a, e) => a + Math.max(e.maxStudents - e.enrolledCount, 0), 0), icon: ChevronRight, color: "#16a34a" },
           ].map(s => (
             <div key={s.label} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style={{ background: s.color + "15" }}>
