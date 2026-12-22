@@ -399,11 +399,18 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
 /* ─── Main Admin Page ────────────────────────────────────────────────────────── */
 export default function Admin() {
   const [, navigate] = useLocation();
-  const [password, setPassword] = useState("");
-  const [isAuth, setIsAuth] = useState(() => localStorage.getItem("admin_auth") === "eletiva_admin_2024");
+  const utils = trpc.useUtils();
+  const { data: isAuth, isLoading: checking } = trpc.admin.access.useQuery(undefined, { retry: false });
+  const logoutM = trpc.studentAuth.logout.useMutation({
+    onSuccess: async () => {
+      await utils.invalidate();
+      navigate("/login");
+    },
+    onError: e => toast.error(e.message),
+  });
 
-  const { data: electives = [], isLoading, refetch } = trpc.admin.listElectives.useQuery(undefined, { enabled: isAuth });
-  const { data: report = [] } = trpc.admin.fullReport.useQuery(undefined, { enabled: isAuth });
+  const { data: electives = [], isLoading, refetch } = trpc.admin.listElectives.useQuery(undefined, { enabled: !!isAuth });
+  const { data: report = [] } = trpc.admin.fullReport.useQuery(undefined, { enabled: !!isAuth });
 
   /* ── Login Gate ── */
   if (!isAuth) {
@@ -438,34 +445,22 @@ export default function Admin() {
               </div>
             </div>
             <PEStripe h="3px" />
-            <div className="px-7 py-6 space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-sm font-semibold text-gray-700">Senha de Administrador</Label>
-                <Input type="password" placeholder="Digite a senha" value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="h-12 rounded-xl border-gray-200"
-                  onKeyDown={e => {
-                    if (e.key === "Enter") {
-                      if (password === "eletiva_admin_2024") { localStorage.setItem("admin_auth", "eletiva_admin_2024"); setIsAuth(true); }
-                      else toast.error("Senha incorreta");
-                    }
-                  }}
-                />
-              </div>
-              <button
-                className="w-full py-3.5 rounded-xl font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                style={{ background: PE.blue, boxShadow: `0 4px 16px ${PE.blue}40` }}
-                onClick={() => {
-                  if (password === "eletiva_admin_2024") { localStorage.setItem("admin_auth", "eletiva_admin_2024"); setIsAuth(true); }
-                  else toast.error("Senha incorreta");
-                }}>
-                Entrar
-              </button>
-              <p className="text-xs text-center text-gray-400 pt-1">
-                <button className="hover:underline font-semibold" style={{ color: PE.blue }} onClick={() => navigate("/login")}>
-                  ← Voltar para o login de alunos
-                </button>
-              </p>
+            <div className="px-7 py-6 space-y-4 text-sm text-gray-600">
+              {checking ? (
+                <p role="status" className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />Conferindo seu acesso...
+                </p>
+              ) : (
+                <>
+                  <p>Entre com a matrícula de um administrador para abrir o painel.</p>
+                  <button
+                    className="w-full py-3.5 rounded-xl font-bold text-white transition-opacity hover:opacity-90"
+                    style={{ background: PE.blue }}
+                    onClick={() => navigate("/login")}>
+                    Ir para a entrada
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </main>
@@ -570,7 +565,7 @@ export default function Admin() {
               <ArrowLeft className="w-4 h-4 mr-1.5" /><span className="hidden sm:inline">Voltar</span>
             </Button>
             <Button variant="ghost" size="sm" className="text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
-              onClick={() => { localStorage.removeItem("admin_auth"); setIsAuth(false); }}>
+              onClick={() => logoutM.mutate()} disabled={logoutM.isPending}>
               Sair
             </Button>
           </div>

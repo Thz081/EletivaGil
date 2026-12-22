@@ -70,8 +70,12 @@ export default function Login() {
   const mesRef = useRef<HTMLInputElement>(null);
   const anoRef = useRef<HTMLInputElement>(null);
 
+  const utils = trpc.useUtils();
   const loginMutation = trpc.studentAuth.login.useMutation({
-    onSuccess: () => navigate("/dashboard"),
+    onSuccess: async ({ isAdmin }) => {
+      await utils.invalidate();
+      navigate(isAdmin ? "/admin" : "/dashboard");
+    },
     onError: (err) => setError(err.message),
   });
 
