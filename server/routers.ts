@@ -402,15 +402,15 @@ export const appRouter = router({
       .input(
         z.object({
           year: z.number().int().min(1).max(3),
-          startDate: z.string(),
-          endDate: z.string(),
-        })
+          startDate: z.coerce.date(),
+          endDate: z.coerce.date(),
+        }).refine((p) => p.startDate < p.endDate, "O início deve ser antes do fim")
       )
       .mutation(async ({ input }) => {
         await createEnrollmentPeriod({
           year: input.year,
-          startDate: new Date(input.startDate),
-          endDate: new Date(input.endDate),
+          startDate: input.startDate,
+          endDate: input.endDate,
           isActive: true,
         });
         return { success: true };
@@ -420,18 +420,19 @@ export const appRouter = router({
       .input(
         z.object({
           id: z.number().int(),
-          startDate: z.string().optional(),
-          endDate: z.string().optional(),
+          startDate: z.coerce.date().optional(),
+          endDate: z.coerce.date().optional(),
           isActive: z.boolean().optional(),
         })
       )
       .mutation(async ({ input }) => {
-        const { id, startDate, endDate, isActive } = input;
-        await updateEnrollmentPeriod(id, {
-          ...(startDate ? { startDate: new Date(startDate) } : {}),
-          ...(endDate ? { endDate: new Date(endDate) } : {}),
-          ...(isActive !== undefined ? { isActive } : {}),
-        });
+        const { id, ...data } = input;
+        const atual = (await getAllEnrollmentPeriods()).find((p) => p.id === id);
+        if (!atual) throw new TRPCError({ code: "NOT_FOUND", message: "Período não encontrado" });
+        if ((data.startDate ?? atual.startDate) >= (data.endDate ?? atual.endDate)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "O início deve ser antes do fim" });
+        }
+        await updateEnrollmentPeriod(id, data);
         return { success: true };
       }),
   }),
