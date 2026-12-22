@@ -47,20 +47,14 @@ export const adminExtendedRouter = router({
   deleteElective: adminProcedure
     .input(z.object({ electiveId: z.number().int() }))
     .mutation(async ({ input, ctx }) => {
-      try {
-        const eletiva = await getElectiveById(input.electiveId);
-        await deleteElective(input.electiveId);
-        await broadcast();
-        await logAuditAction("delete_elective", ctx.admin, input.electiveId, "elective", {
-          name: eletiva?.name,
-        });
-        return { success: true };
-      } catch (error) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro ao deletar eletiva",
-        });
+      const eletiva = await getElectiveById(input.electiveId);
+      if (!eletiva) throw new TRPCError({ code: "NOT_FOUND", message: "Eletiva não encontrada" });
+      if ((await deleteElective(input.electiveId)) === "has_students") {
+        throw new TRPCError({ code: "CONFLICT", message: "Troque os alunos de eletiva antes de excluir, ou desative-a" });
       }
+      await broadcast();
+      await logAuditAction("delete_elective", ctx.admin, input.electiveId, "elective", { name: eletiva.name });
+      return { success: true };
     }),
 
   // ─── Student Management ──────────────────────────────────────────────────

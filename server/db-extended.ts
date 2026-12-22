@@ -91,12 +91,15 @@ export async function createElectiveExtended(data: InsertElective): Promise<numb
   return result[0].insertId;
 }
 
-export async function deleteElective(id: number): Promise<void> {
+export async function deleteElective(id: number): Promise<"deleted" | "has_students"> {
   const db = await getDb();
-  if (!db) return;
-  await db.transaction(async tx => {
-    await tx.delete(enrollments).where(eq(enrollments.electiveId, id));
+  if (!db) throw new Error("Banco indisponível");
+  return db.transaction(async tx => {
+    await tx.select().from(electives).where(eq(electives.id, id)).for("update");
+    const [inscrito] = await tx.select().from(enrollments).where(eq(enrollments.electiveId, id)).limit(1);
+    if (inscrito) return "has_students" as const;
     await tx.delete(electives).where(eq(electives.id, id));
+    return "deleted" as const;
   });
 }
 

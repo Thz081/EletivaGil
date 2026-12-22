@@ -138,6 +138,21 @@ describe("administração", () => {
     await admin.admin.createPeriod({ year: 3, ...datas });
   });
 
+  it("não exclui eletiva com alunos inscritos", async () => {
+    const { caller: admin } = await novoAluno(true);
+    const aluno = await novoAluno();
+    const { electiveId } = await admin.adminExtended.createElective({
+      name: "Teatro", teacherName: "Docente", year: 2, track: "DS", maxStudents: 5,
+    });
+    await admin.adminExtended.moveStudentToElective({ studentId: aluno.id, electiveId });
+    await expect(admin.adminExtended.deleteElective({ electiveId })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await getEnrollmentsByStudent(aluno.id)).toHaveLength(1);
+
+    await admin.adminExtended.removeStudentFromElective({ studentId: aluno.id });
+    await admin.adminExtended.deleteElective({ electiveId });
+    expect((await admin.admin.listElectives()).some(e => e.id === electiveId)).toBe(false);
+  });
+
   it("lista quem falta se inscrever e registra a mudança com nomes", async () => {
     const { caller: admin } = await novoAluno(true);
     const aluno = await novoAluno();
