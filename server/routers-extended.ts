@@ -5,28 +5,13 @@ import { adminProcedure } from "./session";
 import {
   createElectiveExtended,
   deleteElective,
-  getElectivesByYearAndTrack,
-  getAllEnrollmentPeriods,
-  getEnrollmentPeriodByYear,
-  isEnrollmentPeriodActive,
-  createEnrollmentPeriod,
-  updateEnrollmentPeriod,
-  moveStudentToElective,
-  removeStudentFromElective,
+  getAuditLogs,
   getStudentEnrollment,
   logAuditAction,
-  getAuditLogs,
+  moveStudentToElective,
+  removeStudentFromElective,
 } from "./db-extended";
-import {
-  getAllElectives,
-  getElectiveById,
-  updateElective,
-  getAllStudents,
-  getAllClassrooms,
-  getEnrollmentsWithStudentsByElective,
-  countEnrollmentsByElective,
-  getEnrollmentsByStudent,
-} from "./db";
+import { countEnrollmentsByElective, getAllClassrooms, getAllElectives, getAllStudents } from "./db";
 
 // ─── Extended Admin Router ───────────────────────────────────────────────────
 export const adminExtendedRouter = router({
@@ -69,99 +54,6 @@ export const adminExtendedRouter = router({
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Erro ao deletar eletiva",
-        });
-      }
-    }),
-
-  updateElectiveExtended: adminProcedure
-    .input(
-      z.object({
-        id: z.number().int(),
-        name: z.string().min(1).optional(),
-        teacherName: z.string().min(1).optional(),
-        description: z.string().optional(),
-        maxStudents: z.number().int().min(1).max(100).optional(),
-        isActive: z.boolean().optional(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      const { id, ...data } = input;
-      try {
-        await updateElective(id, data);
-        await logAuditAction("update_elective", ctx.user?.id, id, "elective", data);
-        return { success: true };
-      } catch (error) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro ao atualizar eletiva",
-        });
-      }
-    }),
-
-  // ─── Enrollment Period Management ────────────────────────────────────────
-  getEnrollmentPeriods: adminProcedure.query(getAllEnrollmentPeriods),
-
-  createEnrollmentPeriod: adminProcedure
-    .input(
-      z.object({
-        year: z.number().int().min(1).max(3),
-        startDate: z.date(),
-        endDate: z.date(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (input.endDate <= input.startDate) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Data de término deve ser posterior à data de início",
-        });
-      }
-      try {
-        await createEnrollmentPeriod({
-          ...input,
-          isActive: true,
-        });
-        await logAuditAction(
-          "create_enrollment_period",
-          ctx.user?.id,
-          undefined,
-          "enrollment_period",
-          input
-        );
-        return { success: true };
-      } catch (error) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro ao criar período de inscrição",
-        });
-      }
-    }),
-
-  updateEnrollmentPeriod: adminProcedure
-    .input(
-      z.object({
-        id: z.number().int(),
-        startDate: z.date().optional(),
-        endDate: z.date().optional(),
-        isActive: z.boolean().optional(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      const { id, ...data } = input;
-      if (data.startDate && data.endDate && data.endDate <= data.startDate) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Data de término deve ser posterior à data de início",
-        });
-      }
-      try {
-        await updateEnrollmentPeriod(id, data);
-        await logAuditAction("update_enrollment_period", ctx.user?.id, id, "enrollment_period", data);
-        return { success: true };
-      } catch (error) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro ao atualizar período de inscrição",
         });
       }
     }),
