@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useStudentAuth } from "@/hooks/useStudentAuth";
@@ -12,13 +12,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   GraduationCap, LogOut, BookOpen, Users, CheckCircle2,
-  XCircle, AlertCircle, Clock, Lock,
+  XCircle, Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-
-const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
 
 // ─── Barra de vagas ──────────────────────────────────────────────────────────
 function VacancyBar({ enrolled, max }: { enrolled: number; max: number }) {
@@ -201,10 +199,9 @@ export default function Dashboard() {
     if (!authLoading && !student) navigate("/login");
   }, [authLoading, student, navigate]);
 
-  const year = (student as any)?.classroom?.year ?? 1;
-  const limit = ELECTIVE_LIMITS[year] ?? 1;
-  const classroomName = (student as any)?.classroom?.name ?? "";
-  const classroomColorHex = (student as any)?.classroom?.colorHex ?? "#2980B9";
+  const year = student?.classroom?.year ?? 1;
+  const classroomName = student?.classroom?.name ?? "";
+  const classroomColorHex = student?.classroom?.colorHex ?? "#2980B9";
 
   const { data: electives = [], isLoading: electivesLoading } = trpc.electives.available.useQuery(undefined, {
     enabled: !!student,
@@ -295,7 +292,7 @@ export default function Dashboard() {
           </div>
           <div>
             <p className="font-bold text-foreground leading-tight">
-              {(student as any)?.name?.split(" ")[0]}
+              {student?.name?.split(" ")[0]}
             </p>
             <p className="text-xs text-muted-foreground">{classroomName} · {year}° ano</p>
           </div>
@@ -303,7 +300,7 @@ export default function Dashboard() {
 
         {/* Banner de período fechado */}
         {isEnrollmentOpen === false && (
-          <ClosedPeriodBanner period={enrollmentPeriod as any} />
+          <ClosedPeriodBanner period={enrollmentPeriod} />
         )}
 
         {/* Eletiva inscrita — em destaque */}
