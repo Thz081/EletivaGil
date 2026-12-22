@@ -170,7 +170,7 @@ export default function Login() {
             {/* Cards de info */}
             <div className="grid grid-cols-2 gap-3">
               {[
-                { icon: Users, value: "45", label: "vagas por eletiva" },
+                { icon: Users, value: "Ao vivo", label: "vagas atualizadas na hora" },
                 { icon: BookOpen, value: "1", label: "eletiva por aluno" },
               ].map(({ icon: Icon, value, label }) => (
                 <div key={label} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
@@ -178,7 +178,7 @@ export default function Login() {
                     style={{ background: PE.blue + "15" }}>
                     <Icon className="w-4 h-4" style={{ color: PE.blue }} />
                   </div>
-                  <p className="text-3xl font-black" style={{ color: PE.blue }}>{value}</p>
+                  <p className="text-2xl font-black" style={{ color: PE.blue }}>{value}</p>
                   <p className="text-xs text-gray-400 mt-0.5">{label}</p>
                 </div>
               ))}
@@ -188,7 +188,7 @@ export default function Login() {
             <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-4">
               <span className="text-lg leading-none mt-0.5">ℹ️</span>
               <p className="text-sm text-amber-800">
-                <span className="font-semibold">Turmas 1° A DS E 1° B DS</span> não podem se inscrever em eletivas.
+                <span className="font-semibold">Turmas 1° A DS e 1° B DS</span> não podem se inscrever em eletivas.
               </p>
             </div>
 
