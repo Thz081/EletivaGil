@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/mysql2";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import {
   enrollmentPeriods,
   electives,
@@ -19,7 +19,12 @@ export async function getEnrollmentPeriodByYear(year: number): Promise<Enrollmen
   const result = await db
     .select()
     .from(enrollmentPeriods)
-    .where(and(eq(enrollmentPeriods.year, year), eq(enrollmentPeriods.isActive, true)))
+    .where(and(
+      eq(enrollmentPeriods.year, year),
+      eq(enrollmentPeriods.isActive, true),
+      gte(enrollmentPeriods.endDate, new Date())
+    ))
+    .orderBy(asc(enrollmentPeriods.startDate))
     .limit(1);
   return result[0] ?? undefined;
 }
