@@ -56,6 +56,7 @@ beforeAll(async () => {
     { ...base, name: "Finanças", track: "ADM" as const },
   ]).$returningId();
   [eletivaDS, eletivaCheia, eletivaADM] = ids.map(({ id }) => id);
+  await db.delete(enrollmentPeriods);
   [{ id: periodo }] = await db.insert(enrollmentPeriods).values({
     year: 2, startDate: new Date(Date.now() - hora), endDate: new Date(Date.now() + hora),
   }).$returningId();
