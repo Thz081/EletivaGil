@@ -19,6 +19,18 @@ services:
       retries: 10
       start_period: 30s
 
+  # ── Migrações: criam ou atualizam as tabelas antes de a aplicação iniciar ──
+  migrar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "dist/migrate.js"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://eletiva_user:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/eletiva_gil
+
   # ── App ────────────────────────────────────────────────────────────────────
   app:
     build:
@@ -27,8 +39,8 @@ services:
     container_name: eletiva_app
     restart: unless-stopped
     depends_on:
-      mysql:
-        condition: service_healthy
+      migrar:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: mysql://eletiva_user:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/eletiva_gil
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET no .env}
