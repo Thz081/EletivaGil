@@ -26,7 +26,9 @@ function VacancyBar({ enrolled, max }: { enrolled: number; max: number }) {
     <div className="space-y-1">
       <div className="flex justify-between text-xs text-muted-foreground">
         <span>{enrolled} inscritos</span>
-        <span className={pct >= 100 ? "text-destructive font-medium" : ""}>{max - enrolled} vagas</span>
+        <span className={pct >= 100 ? "text-destructive font-medium" : ""}>
+          {max - enrolled === 1 ? "1 vaga livre" : `${Math.max(max - enrolled, 0)} vagas livres`}
+        </span>
       </div>
       <div className="h-2 rounded-full bg-muted overflow-hidden">
         <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${pct}%` }} />
@@ -277,6 +279,7 @@ export default function Dashboard() {
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Sair"
             className="text-white hover:bg-white/10 hover:text-white gap-1.5 h-8"
             onClick={() => logoutMutation.mutate()}
           >
