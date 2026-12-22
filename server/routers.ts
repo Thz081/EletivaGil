@@ -151,7 +151,7 @@ export const appRouter = router({
         });
 
         const classroomData = await getClassroomById(student.classroomId);
-        return { success: true, student: { ...student, classroom: classroomData } };
+        return { success: true, isAdmin: student.isAdmin, classroom: classroomData };
       }),
 
     logout: publicProcedure.mutation(async ({ ctx }) => {
@@ -166,7 +166,8 @@ export const appRouter = router({
       if (!student) return null;
 
       const classroomData = await getClassroomById(student.classroomId);
-      return { ...student, classroom: classroomData };
+      const { id, name, matricula, isAdmin } = student;
+      return { id, name, matricula, isAdmin, classroom: classroomData };
     }),
   }),
 
