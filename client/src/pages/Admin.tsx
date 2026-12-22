@@ -278,6 +278,67 @@ function EditElectiveDialog({ elective, open, onClose, onSaved }: { elective: El
   );
 }
 
+/* ─── Create Elective Dialog ─────────────────────────────────────────────────── */
+function CreateElectiveDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ name: "", teacherName: "", description: "", year: 1, track: "ADM" as "ADM" | "DS", maxStudents: 45 });
+  const createM = trpc.adminExtended.createElective.useMutation({
+    onSuccess: () => { toast.success("Eletiva criada!"); onSaved(); onClose(); },
+    onError: e => toast.error(e.message),
+  });
+  const campo = "w-full h-11 rounded-xl border border-input bg-transparent px-3 text-sm";
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-bold">
+            <Plus className="w-4 h-4" style={{ color: PE.blue }} />Nova Eletiva
+          </DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={e => { e.preventDefault(); createM.mutate(form); }}>
+          <div className="space-y-1.5">
+            <Label htmlFor="nova-nome">Nome da eletiva</Label>
+            <Input id="nova-nome" required maxLength={128} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="rounded-xl h-11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nova-professor">Professor(a)</Label>
+            <Input id="nova-professor" required maxLength={128} value={form.teacherName} onChange={e => setForm({ ...form, teacherName: e.target.value })} className="rounded-xl h-11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nova-descricao">Descrição</Label>
+            <Input id="nova-descricao" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="rounded-xl h-11" />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="nova-ano">Ano</Label>
+              <select id="nova-ano" value={form.year} onChange={e => setForm({ ...form, year: Number(e.target.value) })} className={campo}>
+                {[1, 2, 3].map(y => <option key={y} value={y}>{y}°</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nova-curso">Curso</Label>
+              <select id="nova-curso" value={form.track} onChange={e => setForm({ ...form, track: e.target.value as "ADM" | "DS" })} className={campo}>
+                <option>ADM</option>
+                <option>DS</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nova-vagas">Vagas</Label>
+              <Input id="nova-vagas" type="number" min={1} max={100} required value={form.maxStudents} onChange={e => setForm({ ...form, maxStudents: Number(e.target.value) })} className="rounded-xl h-11" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" className="rounded-xl" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" className="rounded-xl border-0 text-white" style={{ background: PE.blue }} disabled={createM.isPending}>
+              {createM.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}Criar eletiva
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /* ─── Students Dialog ────────────────────────────────────────────────────────── */
 function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveId: number; electiveName: string; open: boolean; onClose: () => void }) {
   const { data: students = [], isLoading } = trpc.admin.listStudentsInElective.useQuery({ electiveId }, { enabled: open });
@@ -412,6 +473,7 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
 /* ─── Main Admin Page ────────────────────────────────────────────────────────── */
 export default function Admin() {
   const [, navigate] = useLocation();
+  const [creating, setCreating] = useState(false);
   const utils = trpc.useUtils();
   const { data: isAuth, isLoading: checking } = trpc.admin.access.useQuery(undefined, { retry: false });
   const logoutM = trpc.studentAuth.logout.useMutation({
@@ -628,7 +690,12 @@ export default function Admin() {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <Tabs defaultValue="periodos">
               <div className="px-6 pt-5 pb-0 border-b border-gray-100">
-                <h2 className="font-black text-gray-900 text-base mb-4">Gerenciamento</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-black text-gray-900 text-base">Gerenciamento</h2>
+                  <Button size="sm" className="rounded-xl border-0 text-white" style={{ background: PE.blue }} onClick={() => setCreating(true)}>
+                    <Plus className="w-4 h-4 mr-1.5" />Nova eletiva
+                  </Button>
+                </div>
                 <TabsList className="bg-gray-100/80 mb-0 h-auto gap-1 p-1 rounded-xl flex-wrap">
                   <TabsTrigger value="periodos" className="rounded-lg text-sm gap-1.5 data-[state=active]:shadow-sm">
                     <Calendar className="w-3.5 h-3.5" />Períodos
@@ -661,6 +728,8 @@ export default function Admin() {
           </div>
         )}
       </main>
+
+      {creating && <CreateElectiveDialog onClose={() => setCreating(false)} onSaved={refetch} />}
 
       {/* Footer */}
       <footer style={{ background: PE.blue }} className="mt-auto">
