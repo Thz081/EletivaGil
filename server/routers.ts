@@ -44,19 +44,9 @@ import {
   createEnrollmentPeriod,
   updateEnrollmentPeriod,
 } from "./db-extended";
+import { broadcast } from "./vacancies";
 import { adminExtendedRouter } from "./routers-extended";
 import { limparFalhas, minutosDeEspera, registrarFalha } from "./login-limit";
-
-// Lazy import to avoid circular dependency at module load time
-async function broadcast() {
-  try {
-    const { broadcastVacancies } = await import("./_core/index");
-    await broadcastVacancies();
-  } catch (_) {}
-}
-
-// ─── Elective limits per year (UPDATED: Each student can only have 1 elective) ──
-const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
 
 // A mesma resposta nos dois casos não revela quais matrículas existem
 const DADOS_INCORRETOS = "Matrícula ou data de nascimento incorreta";

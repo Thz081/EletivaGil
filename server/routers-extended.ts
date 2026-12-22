@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { router } from "./_core/trpc";
 import { adminProcedure } from "./session";
+import { broadcast } from "./vacancies";
 import {
   createElectiveExtended,
   deleteElective,
@@ -33,6 +34,7 @@ export const adminExtendedRouter = router({
           ...input,
           isActive: true,
         });
+        await broadcast();
         await logAuditAction("create_elective", ctx.admin, electiveId, "elective", input);
         return { success: true, electiveId };
       } catch (error) {
@@ -48,6 +50,7 @@ export const adminExtendedRouter = router({
     .mutation(async ({ input, ctx }) => {
       try {
         await deleteElective(input.electiveId);
+        await broadcast();
         await logAuditAction("delete_elective", ctx.admin, input.electiveId, "elective");
         return { success: true };
       } catch (error) {
@@ -74,6 +77,7 @@ export const adminExtendedRouter = router({
           message: resultado === "full" ? "A eletiva escolhida está lotada" : "Eletiva indisponível",
         });
       }
+      await broadcast();
       await logAuditAction("move_student", ctx.admin, input.studentId, "student", {
         electiveId: input.electiveId,
       });
@@ -85,6 +89,7 @@ export const adminExtendedRouter = router({
     .mutation(async ({ input, ctx }) => {
       try {
         await removeStudentFromElective(input.studentId);
+        await broadcast();
         await logAuditAction("remove_student", ctx.admin, input.studentId, "student");
         return { success: true };
       } catch (error) {
