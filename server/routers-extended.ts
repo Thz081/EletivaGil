@@ -33,7 +33,7 @@ export const adminExtendedRouter = router({
           ...input,
           isActive: true,
         });
-        await logAuditAction("create_elective", ctx.user?.id, electiveId, "elective", input);
+        await logAuditAction("create_elective", ctx.admin, electiveId, "elective", input);
         return { success: true, electiveId };
       } catch (error) {
         throw new TRPCError({
@@ -48,7 +48,7 @@ export const adminExtendedRouter = router({
     .mutation(async ({ input, ctx }) => {
       try {
         await deleteElective(input.electiveId);
-        await logAuditAction("delete_elective", ctx.user?.id, input.electiveId, "elective");
+        await logAuditAction("delete_elective", ctx.admin, input.electiveId, "elective");
         return { success: true };
       } catch (error) {
         throw new TRPCError({
@@ -74,7 +74,7 @@ export const adminExtendedRouter = router({
           message: resultado === "full" ? "A eletiva escolhida está lotada" : "Eletiva indisponível",
         });
       }
-      await logAuditAction("move_student", ctx.user?.id, input.studentId, "student", {
+      await logAuditAction("move_student", ctx.admin, input.studentId, "student", {
         electiveId: input.electiveId,
       });
       return { success: true };
@@ -85,7 +85,7 @@ export const adminExtendedRouter = router({
     .mutation(async ({ input, ctx }) => {
       try {
         await removeStudentFromElective(input.studentId);
-        await logAuditAction("remove_student", ctx.user?.id, input.studentId, "student");
+        await logAuditAction("remove_student", ctx.admin, input.studentId, "student");
         return { success: true };
       } catch (error) {
         throw new TRPCError({

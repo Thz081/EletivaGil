@@ -143,7 +143,7 @@ export async function removeStudentFromElective(studentId: number): Promise<void
 // ─── Audit Log Functions ────────────────────────────────────────────────────
 export async function logAuditAction(
   action: string,
-  adminId: number | undefined,
+  admin: { userId?: number; studentId?: number },
   targetId: number | undefined,
   targetType: string,
   details?: any
@@ -152,10 +152,10 @@ export async function logAuditAction(
   if (!db) return;
   await db.insert(auditLogs).values({
     action,
-    adminId,
+    adminId: admin.userId,
     targetId,
     targetType,
-    details: details ? JSON.stringify(details) : null,
+    details: JSON.stringify({ ...details, adminStudentId: admin.studentId }),
   });
 }
 

@@ -23,9 +23,15 @@ export async function getSessionStudent(req: TrpcContext["req"]) {
   return (await getStudentById(session.studentId)) ?? null;
 }
 
+/** Identifica quem administra: conta Manus ou aluno marcado como administrador. */
+async function getAdmin(ctx: TrpcContext) {
+  if (ctx.user?.role === "admin") return { userId: ctx.user.id };
+  const student = await getSessionStudent(ctx.req);
+  return student?.isAdmin ? { studentId: student.id } : null;
+}
+
 export async function isAdmin(ctx: TrpcContext): Promise<boolean> {
-  if (ctx.user?.role === "admin") return true;
-  return (await getSessionStudent(ctx.req))?.isAdmin ?? false;
+  return (await getAdmin(ctx)) !== null;
 }
 
 export const studentProcedure = publicProcedure.use(async ({ ctx, next }) => {
@@ -37,8 +43,9 @@ export const studentProcedure = publicProcedure.use(async ({ ctx, next }) => {
 });
 
 export const adminProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  if (!(await isAdmin(ctx))) {
+  const admin = await getAdmin(ctx);
+  if (!admin) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Acesso restrito a administradores" });
   }
-  return next();
+  return next({ ctx: { ...ctx, admin } });
 });
