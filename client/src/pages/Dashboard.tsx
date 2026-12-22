@@ -197,11 +197,16 @@ function ClosedPeriodBanner({ period }: { period?: { startDate: string | Date; e
 export default function Dashboard() {
   const [, navigate] = useLocation();
   const { student, isLoading: authLoading } = useStudentAuth();
+  const utils = trpc.useUtils();
   const logoutMutation = trpc.studentAuth.logout.useMutation({
-    onSuccess: () => navigate("/login"),
+    onSuccess: async () => {
+      // Computador compartilhado: nada do aluno anterior fica em memória
+      await utils.invalidate();
+      utils.studentAuth.me.setData(undefined, null);
+      navigate("/login");
+    },
   });
   const { vacancies } = useVacancies();
-  const utils = trpc.useUtils();
 
   useEffect(() => {
     if (!authLoading && !student) navigate("/login");
