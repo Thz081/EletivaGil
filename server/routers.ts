@@ -11,6 +11,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { adminProcedure, getSessionStudent, getStudentToken, STUDENT_COOKIE, studentProcedure } from "./session";
 import {
+  countEnrollmentsByElective,
   createStudentSession,
   deleteStudentSession,
   enrollStudent,
@@ -368,7 +369,17 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         const { id, ...data } = input;
+        if (data.maxStudents !== undefined) {
+          const inscritos = await countEnrollmentsByElective(id);
+          if (data.maxStudents < inscritos) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `Já há ${inscritos} inscritos. O limite não pode ficar abaixo disso.`,
+            });
+          }
+        }
         await updateElective(id, data);
+        await broadcast();
         return { success: true };
       }),
 
