@@ -9,7 +9,7 @@ import { classrooms, electives, enrollments, students } from "../drizzle/schema"
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { adminProcedure, getSessionStudent, getStudentToken, STUDENT_COOKIE, studentProcedure } from "./session";
+import { adminProcedure, getSessionStudent, getStudentToken, isAdmin, STUDENT_COOKIE, studentProcedure } from "./session";
 import {
   countEnrollmentsByElective,
   createStudentSession,
@@ -332,6 +332,9 @@ export const appRouter = router({
 
   // ─── Admin ────────────────────────────────────────────────────────────────
   admin: router({
+    // O painel consulta o servidor em vez de guardar uma senha no navegador
+    access: publicProcedure.query(({ ctx }) => isAdmin(ctx)),
+
     listElectives: adminProcedure.query(async () => {
       const electiveList = await getElectivesForAdmin();
       const counts = await getAllEnrollmentCounts();
