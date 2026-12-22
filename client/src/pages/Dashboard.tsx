@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   GraduationCap, LogOut, BookOpen, Users, CheckCircle2,
-  XCircle, Lock,
+  XCircle, Lock, Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -315,6 +315,16 @@ export default function Dashboard() {
         {/* Banner de período fechado */}
         {isEnrollmentOpen === false && (
           <ClosedPeriodBanner period={enrollmentPeriod} />
+        )}
+
+        {isEnrollmentOpen && enrollmentPeriod && (
+          <p className="mb-6 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+            <Clock aria-hidden="true" className="w-4 h-4 text-primary flex-shrink-0" />
+            <span>
+              Inscrições abertas até{" "}
+              <strong>{format(new Date(enrollmentPeriod.endDate), "dd/MM 'às' HH:mm", { locale: ptBR })}</strong>.
+            </span>
+          </p>
         )}
 
         {/* Eletiva inscrita — em destaque */}
