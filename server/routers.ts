@@ -300,6 +300,13 @@ export const appRouter = router({
         if (!enrolled) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Você não está inscrito nesta eletiva" });
         }
+        const classroom = await getClassroomById(student.classroomId);
+        if (!classroom || !(await isEnrollmentPeriodActive(classroom.year))) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "O período de inscrição terminou. Procure a coordenação para mudar sua eletiva.",
+          });
+        }
         await unenrollStudent(student.id, input.electiveId);
         await broadcast();
         return { success: true };
