@@ -52,6 +52,7 @@ export async function broadcastVacancies() {
 
 async function startServer() {
   const app = express();
+  app.disable("x-powered-by");
   const server = createServer(app);
 
   // O sistema recebe somente formulários pequenos
@@ -114,6 +115,14 @@ async function startServer() {
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+
+  // Ao atualizar a versão, termina os pedidos em andamento antes de sair
+  const encerrar = () => {
+    io.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.once("SIGTERM", encerrar);
+  process.once("SIGINT", encerrar);
 }
 
 startServer().catch(console.error);
