@@ -32,19 +32,21 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+async function getVacancies() {
+  const [electiveList, counts] = await Promise.all([getAllElectives(), getAllEnrollmentCounts()]);
+  return electiveList.map((e) => ({
+    id: e.id,
+    enrolledCount: counts[e.id] ?? 0,
+    maxStudents: e.maxStudents,
+    isFull: (counts[e.id] ?? 0) >= e.maxStudents,
+  }));
+}
+
 // Broadcast current vacancy counts to all connected clients
 export async function broadcastVacancies() {
   if (!io) return;
   try {
-    const electiveList = await getAllElectives();
-    const counts = await getAllEnrollmentCounts();
-    const payload = electiveList.map((e) => ({
-      id: e.id,
-      enrolledCount: counts[e.id] ?? 0,
-      maxStudents: e.maxStudents,
-      isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-    }));
-    io.emit("vacancies_update", payload);
+    io.emit("vacancies_update", await getVacancies());
   } catch (err) {
     console.error("[WebSocket] Failed to broadcast vacancies:", err);
   }
@@ -68,15 +70,7 @@ async function startServer() {
 
     // Send current vacancies on connect
     try {
-      const electiveList = await getAllElectives();
-      const counts = await getAllEnrollmentCounts();
-      const payload = electiveList.map((e) => ({
-        id: e.id,
-        enrolledCount: counts[e.id] ?? 0,
-        maxStudents: e.maxStudents,
-        isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-      }));
-      socket.emit("vacancies_update", payload);
+      socket.emit("vacancies_update", await getVacancies());
     } catch (err) {
       console.error("[WebSocket] Error sending initial vacancies:", err);
     }
