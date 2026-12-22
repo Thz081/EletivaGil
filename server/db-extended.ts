@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/mysql2";
-import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
 import {
   enrollmentPeriods,
   electives,
@@ -114,24 +114,24 @@ export async function getStudentEnrollment(studentId: number): Promise<any | und
   return result[0] ?? undefined;
 }
 
-export async function moveStudentToElective(studentId: number, newElectiveId: number): Promise<void> {
+export async function moveStudentToElective(studentId: number, newElectiveId: number) {
   const db = await getDb();
-  if (!db) return;
+  if (!db) throw new Error("Banco indisponível");
 
-  // Get current enrollment
-  const currentEnrollment = await db
-    .select()
-    .from(enrollments)
-    .where(eq(enrollments.studentId, studentId))
-    .limit(1);
+  // A troca só vale por inteiro: sem vaga no destino, o aluno continua onde estava
+  return db.transaction(async tx => {
+    const [elective] = await tx.select().from(electives)
+      .where(eq(electives.id, newElectiveId)).for("update");
+    if (!elective?.isActive) return "unavailable" as const;
 
-  if (currentEnrollment.length > 0) {
-    // Delete current enrollment
-    await db.delete(enrollments).where(eq(enrollments.studentId, studentId));
-  }
+    const [{ total }] = await tx.select({ total: sql<number>`count(*)` }).from(enrollments)
+      .where(and(eq(enrollments.electiveId, newElectiveId), ne(enrollments.studentId, studentId)));
+    if (Number(total) >= elective.maxStudents) return "full" as const;
 
-  // Create new enrollment
-  await db.insert(enrollments).values({ studentId, electiveId: newElectiveId });
+    await tx.delete(enrollments).where(eq(enrollments.studentId, studentId));
+    await tx.insert(enrollments).values({ studentId, electiveId: newElectiveId });
+    return "moved" as const;
+  });
 }
 
 export async function removeStudentFromElective(studentId: number): Promise<void> {

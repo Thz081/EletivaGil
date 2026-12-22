@@ -175,18 +175,17 @@ export const adminExtendedRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      try {
-        await moveStudentToElective(input.studentId, input.electiveId);
-        await logAuditAction("move_student", ctx.user?.id, input.studentId, "student", {
-          electiveId: input.electiveId,
-        });
-        return { success: true };
-      } catch (error) {
+      const resultado = await moveStudentToElective(input.studentId, input.electiveId);
+      if (resultado !== "moved") {
         throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro ao mover aluno",
+          code: "CONFLICT",
+          message: resultado === "full" ? "A eletiva escolhida está lotada" : "Eletiva indisponível",
         });
       }
+      await logAuditAction("move_student", ctx.user?.id, input.studentId, "student", {
+        electiveId: input.electiveId,
+      });
+      return { success: true };
     }),
 
   removeStudentFromElective: adminProcedure
