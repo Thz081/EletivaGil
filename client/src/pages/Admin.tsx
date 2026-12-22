@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import * as XLSX from "xlsx";
+import HistoryTab from "@/pages/admin/HistoryTab";
 import StudentsTab from "@/pages/admin/StudentsTab";
 import { escaparHtml, nomeDeAba } from "@/lib/relatorio";
 
@@ -708,11 +709,13 @@ export default function Admin() {
                     <Users className="w-3.5 h-3.5" />Alunos
                   </TabsTrigger>
                   <TabsTrigger value="all" className="rounded-lg text-sm data-[state=active]:shadow-sm">Todas</TabsTrigger>
+                  <TabsTrigger value="historico" className="rounded-lg text-sm data-[state=active]:shadow-sm">Histórico</TabsTrigger>
                 </TabsList>
               </div>
               <div className="p-6">
                 <TabsContent value="periodos"><PeriodsTab /></TabsContent>
                 <TabsContent value="alunos"><StudentsTab /></TabsContent>
+                <TabsContent value="historico"><HistoryTab /></TabsContent>
                 {[1,2,3].map(y => (
                   <TabsContent key={y} value={String(y)}>
                     <YearPanel year={y} electives={electives} onRefetch={refetch} />
