@@ -80,10 +80,10 @@ export async function createElectiveExtended(data: InsertElective): Promise<numb
 export async function deleteElective(id: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
-  // First delete all enrollments for this elective
-  await db.delete(enrollments).where(eq(enrollments.electiveId, id));
-  // Then delete the elective
-  await db.delete(electives).where(eq(electives.id, id));
+  await db.transaction(async tx => {
+    await tx.delete(enrollments).where(eq(enrollments.electiveId, id));
+    await tx.delete(electives).where(eq(electives.id, id));
+  });
 }
 
 export async function getElectivesByYearAndTrack(year: number, track: "ADM" | "DS"): Promise<any[]> {
