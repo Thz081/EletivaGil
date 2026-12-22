@@ -206,7 +206,7 @@ export default function Dashboard() {
       navigate("/login");
     },
   });
-  const { vacancies } = useVacancies();
+  const { vacancies, connected } = useVacancies();
 
   useEffect(() => {
     if (!authLoading && !student) navigate("/login");
@@ -353,6 +353,10 @@ export default function Dashboard() {
                 Escolha uma eletiva
               </p>
             )}
+
+            <p role="status" className="text-xs text-muted-foreground mb-3 flex items-center gap-2">
+              {connected ? <><span aria-hidden="true" className="live-dot" />Vagas ao vivo</> : "Reconectando às vagas ao vivo..."}
+            </p>
 
             <div className="space-y-3">
               {otherElectives.map((e) => {
