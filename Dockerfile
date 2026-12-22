@@ -47,4 +47,7 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD wget -qO- 'http://localhost:3000/api/trpc/system.health?input=%7B%22json%22%3A%7B%22timestamp%22%3A0%7D%7D' || exit 1
 
+# O processo não precisa de acesso de root
+USER node
+
 CMD ["node", "dist/index.js"]
