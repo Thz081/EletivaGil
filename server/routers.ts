@@ -57,6 +57,9 @@ async function broadcast() {
 // ─── Elective limits per year (UPDATED: Each student can only have 1 elective) ──
 const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
 
+// A mesma resposta nos dois casos não revela quais matrículas existem
+const DADOS_INCORRETOS = "Matrícula ou data de nascimento incorreta";
+
 // ─── App Router ───────────────────────────────────────────────────────────────
 export const appRouter = router({
   system: systemRouter,
@@ -93,16 +96,7 @@ export const appRouter = router({
         const student = await getStudentByMatricula(matricula);
         if (!student) {
           registrarFalha(matricula);
-          throw new TRPCError({ code: "NOT_FOUND", message: "Matrícula não encontrada" });
-        }
-
-        // Check if student is from 1A ADM or 1B ADM (blocked from login)
-        const classroom = await getClassroomById(student.classroomId);
-        if (classroom && classroom.year === 1 && classroom.track === "DS") {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: "Sua turma não pode se inscrever em eletivas",
-          });
+          throw new TRPCError({ code: "UNAUTHORIZED", message: DADOS_INCORRETOS });
         }
 
         // Compare birth date — MySQL DATE columns come back as Date objects at midnight UTC
@@ -128,10 +122,20 @@ export const appRouter = router({
 
         if (storedDate !== input.birthDate) {
           registrarFalha(matricula);
-          throw new TRPCError({ code: "UNAUTHORIZED", message: "Data de nascimento incorreta" });
+          throw new TRPCError({ code: "UNAUTHORIZED", message: DADOS_INCORRETOS });
         }
 
         limparFalhas(matricula);
+
+        // As turmas do 1º ano de DS não participam das eletivas
+        const classroom = await getClassroomById(student.classroomId);
+        if (classroom && classroom.year === 1 && classroom.track === "DS") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Sua turma não pode se inscrever em eletivas",
+          });
+        }
+
         const token = nanoid(48);
         const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000); // 8h
         await createStudentSession(student.id, token, expiresAt);
