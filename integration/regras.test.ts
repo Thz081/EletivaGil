@@ -131,6 +131,27 @@ describe("administração", () => {
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
+  it("recusa período sobreposto ao que está ativo", async () => {
+    const { caller: admin } = await novoAluno(true);
+    const datas = { startDate: new Date(), endDate: new Date(Date.now() + 5 * hora) };
+    await expect(admin.admin.createPeriod({ year: 2, ...datas })).rejects.toMatchObject({ code: "CONFLICT" });
+    await admin.admin.createPeriod({ year: 3, ...datas });
+  });
+
+  it("lista quem falta se inscrever e registra a mudança com nomes", async () => {
+    const { caller: admin } = await novoAluno(true);
+    const aluno = await novoAluno();
+    const situacao = async () => (await admin.admin.listStudents()).find(a => a.id === aluno.id);
+    expect(await situacao()).toMatchObject({ electiveId: null, year: 2 });
+    expect(await situacao()).not.toHaveProperty("birthDate");
+
+    await admin.adminExtended.moveStudentToElective({ studentId: aluno.id, electiveId: eletivaDS });
+    expect(await situacao()).toMatchObject({ electiveName: "Robótica" });
+    expect((await admin.adminExtended.getAuditLogs())[0]).toMatchObject({
+      action: "move_student", student: "Pessoa Fictícia", elective: "Robótica", admin: "Pessoa Fictícia",
+    });
+  });
+
   it("recusa período que termina antes de começar", async () => {
     const { caller: admin } = await novoAluno(true);
     await expect(admin.admin.updatePeriod({ id: periodo, endDate: new Date(0) }))
