@@ -12,7 +12,15 @@ pnpm exec drizzle-kit migrate
 pnpm dev
 ```
 
-Abra `http://localhost:3000` ou a porta exibida no terminal. As migrações criam a estrutura do banco. Para testar a inscrição, cadastre turmas, eletivas e identidades fictícias em um banco separado. O painel administrativo aceita uma sessão de aluno com a função administrativa. As rotas da integração Manus também verificam a função administrativa na sessão correspondente.
+Abra `http://localhost:3000` ou a porta exibida no terminal. As migrações criam a estrutura do banco. Para testar a inscrição, cadastre turmas, eletivas e identidades fictícias em um banco separado. Para abrir o painel, entre com a matrícula de uma pessoa marcada com `isAdmin` na tabela `students` ou use uma conta Manus com a função `admin`. Não há senha separada para o painel.
+
+## Regras de inscrição
+
+- O aluno vê as eletivas do ano e do curso da turma e escolhe uma.
+- Inscrição e cancelamento só funcionam com o período aberto. Depois disso, a mudança é feita pela administração.
+- Eletivas desativadas somem para os alunos e continuam no painel para reativação.
+- O limite de vagas não pode ficar abaixo do número de inscritos.
+- Após oito tentativas erradas, a matrícula espera até quinze minutos para entrar.
 
 ## Verificar
 
