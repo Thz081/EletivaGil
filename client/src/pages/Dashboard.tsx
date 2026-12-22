@@ -112,6 +112,7 @@ function AvailableCard({
   maxStudents,
   onEnroll,
   isLoading,
+  bloqueio,
 }: {
   elective: { id: number; name: string; teacherName: string; description?: string | null };
   isFull: boolean;
@@ -119,6 +120,7 @@ function AvailableCard({
   maxStudents: number;
   onEnroll: () => void;
   isLoading: boolean;
+  bloqueio: string | null;
 }) {
   return (
     <div className={`rounded-xl border p-4 bg-white shadow-sm animate-slide-up ${isFull ? "opacity-60" : ""}`}>
@@ -150,6 +152,10 @@ function AvailableCard({
         {isFull ? (
           <Button variant="outline" size="sm" className="w-full" disabled>
             Vagas esgotadas
+          </Button>
+        ) : bloqueio ? (
+          <Button variant="outline" size="sm" className="w-full" disabled>
+            {bloqueio}
           </Button>
         ) : (
           <Button
@@ -342,6 +348,7 @@ export default function Dashboard() {
                     maxStudents={v.max}
                     onEnroll={() => enrollMutation.mutate({ electiveId: e.id })}
                     isLoading={isActionLoading}
+                    bloqueio={!isEnrollmentOpen ? "Inscrições fechadas" : enrolledElective ? "Você já tem uma eletiva" : null}
                   />
                 );
               })}
