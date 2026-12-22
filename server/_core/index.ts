@@ -54,16 +54,11 @@ async function startServer() {
   const app = express();
   const server = createServer(app);
 
-  // Configure body parser with larger size limit for file uploads
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  // O sistema recebe somente formulários pequenos
+  app.use(express.json({ limit: "1mb" }));
 
   // Socket.IO setup
   io = new SocketIOServer(server, {
-    cors: {
-      origin: "*",
-      methods: ["GET", "POST"],
-    },
     path: "/socket.io",
   });
 
