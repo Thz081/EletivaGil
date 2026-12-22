@@ -14,6 +14,8 @@ pnpm dev
 
 Abra `http://localhost:3000` ou a porta exibida no terminal. As migrações criam a estrutura do banco. Para testar a inscrição, cadastre turmas, eletivas e identidades fictícias em um banco separado. Para abrir o painel, entre com a matrícula de uma pessoa marcada com `isAdmin` na tabela `students` ou use uma conta Manus com a função `admin`. Não há senha separada para o painel.
 
+O parâmetro `allowPublicKeyRetrieval=true` aceita a chave do MySQL sem TLS. Use-o só no próprio computador ou na rede interna do Compose. Para um banco em outro servidor, conecte com TLS.
+
 ## Regras de inscrição
 
 - O aluno vê as eletivas do ano e do curso da turma e escolhe uma.
@@ -47,7 +49,7 @@ Em um terminal Bash com Docker, Node.js 22 e pnpm 10.4.1, execute na raiz após 
     sleep 2
   done
   docker exec "$id" mysqladmin ping -h 127.0.0.1 --silent
-  export DATABASE_URL=mysql://runner:local_test@127.0.0.1:3306/app_test
+  export DATABASE_URL="mysql://runner:local_test@127.0.0.1:3306/app_test?allowPublicKeyRetrieval=true"
   pnpm exec drizzle-kit migrate
   pnpm test:integration
 )

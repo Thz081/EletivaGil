@@ -29,7 +29,7 @@ services:
       mysql:
         condition: service_healthy
     environment:
-      DATABASE_URL: mysql://eletiva_user:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/eletiva_gil
+      DATABASE_URL: mysql://eletiva_user:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/eletiva_gil?allowPublicKeyRetrieval=true
 
   # ── App ────────────────────────────────────────────────────────────────────
   app:
@@ -42,7 +42,7 @@ services:
       migrar:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL: mysql://eletiva_user:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/eletiva_gil
+      DATABASE_URL: mysql://eletiva_user:${MYSQL_PASSWORD:?Configure MYSQL_PASSWORD no .env}@mysql:3306/eletiva_gil?allowPublicKeyRetrieval=true
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET no .env}
       NODE_ENV: production
       PORT: 3000
