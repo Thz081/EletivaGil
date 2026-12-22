@@ -7,12 +7,10 @@ import {
   createElectiveExtended,
   deleteElective,
   getAuditLogs,
-  getStudentEnrollment,
   logAuditAction,
   moveStudentToElective,
   removeStudentFromElective,
 } from "./db-extended";
-import { countEnrollmentsByElective, getAllClassrooms, getAllElectives, getAllStudents } from "./db";
 
 // ─── Extended Admin Router ───────────────────────────────────────────────────
 export const adminExtendedRouter = router({
@@ -100,45 +98,9 @@ export const adminExtendedRouter = router({
       }
     }),
 
-  getStudentEnrollment: adminProcedure
-    .input(z.object({ studentId: z.number().int() }))
-    .query(async ({ input }) => {
-      return getStudentEnrollment(input.studentId);
-    }),
-
   // ─── Audit Logs ──────────────────────────────────────────────────────────
   getAuditLogs: adminProcedure.query(() => getAuditLogs(100)),
 
-  // ─── Dashboard Stats ─────────────────────────────────────────────────────
-  getDashboardStats: adminProcedure.query(async () => {
-    const allElectives = await getAllElectives();
-    const allStudents = await getAllStudents();
-    const allClassrooms = await getAllClassrooms();
-
-    const stats: Record<number, Record<string, any>> = {};
-    for (const year of [1, 2, 3]) {
-      const yearElectives = allElectives.filter((e) => e.year === year);
-      const yearStudents = allStudents.filter((s) => {
-        const classroom = allClassrooms.find((c) => c.id === s.classroomId);
-        return classroom?.year === year;
-      });
-
-      let totalEnrolled = 0;
-      for (const elective of yearElectives) {
-        const count = await countEnrollmentsByElective(elective.id);
-        totalEnrolled += count;
-      }
-
-      stats[year] = {
-        totalElectives: yearElectives.length,
-        totalStudents: yearStudents.length,
-        totalEnrolled,
-        totalCapacity: yearElectives.reduce((sum, e) => sum + e.maxStudents, 0),
-      };
-    }
-
-    return stats;
-  }),
 });
 
 export type AdminExtendedRouter = typeof adminExtendedRouter;

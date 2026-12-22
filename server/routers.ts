@@ -18,7 +18,6 @@ import {
   getAllClassrooms,
   getAllElectives,
   getAllEnrollmentCounts,
-  getAllStudents,
   getClassroomById,
   getDb,
   getElectiveById,
@@ -30,7 +29,7 @@ import {
   getFullEnrollmentReport,
   getStudentByMatricula,
   getStudentById,
-  getStudentSessionByToken,
+  getStudentsWithEnrollment,
   isStudentEnrolled,
   unenrollStudent,
   updateElective,
@@ -376,13 +375,7 @@ export const appRouter = router({
         return { success: true };
       }),
 
-    listAllStudents: adminProcedure.query(async () => {
-      const allStudents = await getAllStudents();
-      const allClassrooms = await getAllClassrooms();
-      const classroomMap: Record<number, (typeof allClassrooms)[0]> = {};
-      for (const c of allClassrooms) classroomMap[c.id] = c;
-      return allStudents.map((s) => ({ ...s, classroom: classroomMap[s.classroomId] }));
-    }),
+    listStudents: adminProcedure.query(getStudentsWithEnrollment),
 
     fullReport: adminProcedure.query(getFullEnrollmentReport),
 

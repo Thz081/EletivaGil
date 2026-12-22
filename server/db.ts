@@ -12,7 +12,6 @@ import {
   type Elective,
   type Enrollment,
   type InsertElective,
-  type InsertStudent,
   type Student,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -89,16 +88,27 @@ export async function getStudentById(id: number): Promise<Student | undefined> {
   return result[0] ?? undefined;
 }
 
-export async function getAllStudents(): Promise<Student[]> {
+/** Lista os alunos com a turma e a eletiva escolhida, sem a data de nascimento. */
+export async function getStudentsWithEnrollment() {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(students);
-}
-
-export async function createStudent(data: InsertStudent): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  await db.insert(students).values(data);
+  return db
+    .select({
+      id: students.id,
+      name: students.name,
+      matricula: students.matricula,
+      classroomName: classrooms.name,
+      year: classrooms.year,
+      track: classrooms.track,
+      section: classrooms.section,
+      electiveId: electives.id,
+      electiveName: electives.name,
+    })
+    .from(students)
+    .innerJoin(classrooms, eq(students.classroomId, classrooms.id))
+    .leftJoin(enrollments, eq(enrollments.studentId, students.id))
+    .leftJoin(electives, eq(enrollments.electiveId, electives.id))
+    .orderBy(classrooms.year, classrooms.track, classrooms.section, students.name);
 }
 
 // ─── Classrooms ──────────────────────────────────────────────────────────────
