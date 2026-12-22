@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { protectedProcedure, router } from "./_core/trpc";
+import { router } from "./_core/trpc";
+import { adminProcedure } from "./session";
 import {
   createElectiveExtended,
   deleteElective,
@@ -26,14 +27,6 @@ import {
   countEnrollmentsByElective,
   getEnrollmentsByStudent,
 } from "./db";
-
-// ─── Admin-protected procedure (Manus admin only) ───────────────────────────
-const adminProcedure = protectedProcedure.use(async ({ ctx, next }) => {
-  if (ctx.user?.role !== "admin") {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Acesso restrito a administradores" });
-  }
-  return next({ ctx });
-});
 
 // ─── Extended Admin Router ───────────────────────────────────────────────────
 export const adminExtendedRouter = router({

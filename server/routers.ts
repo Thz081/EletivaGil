@@ -384,7 +384,7 @@ export const appRouter = router({
       }),
   }),
 
-  // ─── Extended Admin Router (Manus admin only) ──────────────────────────────
+  // ─── Gestão de eletivas e alunos ───────────────────────────────────────────
   adminExtended: adminExtendedRouter,
 });
 
