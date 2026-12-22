@@ -53,7 +53,7 @@ function GovBar() {
 /* ─── Types ─────────────────────────────────────────────────────────────────── */
 interface ElectiveWithCount {
   id: number; name: string; teacherName: string; description?: string | null;
-  year: number; maxStudents: number; enrolledCount: number; isFull: boolean; isActive: boolean;
+  year: number; track: "ADM" | "DS"; maxStudents: number; enrolledCount: number; isFull: boolean; isActive: boolean;
 }
 interface EnrollmentPeriod {
   id: number; year: number; startDate: string | Date; endDate: string | Date; isActive: boolean;
@@ -329,6 +329,7 @@ function ElectiveRow({ elective, onEdit, onViewStudents, onToggle, isLoading }: 
         </p>
         {elective.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{elective.description}</p>}
       </TableCell>
+      <TableCell className="text-sm text-gray-600">{elective.track}</TableCell>
       <TableCell className="text-sm text-gray-600">{elective.teacherName}</TableCell>
       <TableCell>
         <div className="space-y-1.5 min-w-[120px]">
@@ -389,6 +390,7 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
             <TableHeader>
               <TableRow className="bg-gray-50/80">
                 <TableHead className="font-semibold text-gray-600">Eletiva</TableHead>
+                <TableHead className="font-semibold text-gray-600">Curso</TableHead>
                 <TableHead className="font-semibold text-gray-600">Professor(a)</TableHead>
                 <TableHead className="font-semibold text-gray-600">Vagas</TableHead>
                 <TableHead className="font-semibold text-gray-600">Ações</TableHead>
