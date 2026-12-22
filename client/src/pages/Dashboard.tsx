@@ -194,7 +194,7 @@ export default function Dashboard() {
   const logoutMutation = trpc.studentAuth.logout.useMutation({
     onSuccess: () => navigate("/login"),
   });
-  const { vacancies = [] } = useVacancies();
+  const { vacancies } = useVacancies();
   const utils = trpc.useUtils();
 
   useEffect(() => {
@@ -237,12 +237,13 @@ export default function Dashboard() {
   const enrolledElective = electives.find((e) => e.id === enrolledElectiveId) ?? null;
   const otherElectives = electives.filter((e) => e.id !== enrolledElectiveId);
 
-  function getVacancyData(electiveId: number, maxStudents: number) {
-    const fromWs = (vacancies as any[])?.[electiveId] ?? null;
+  // Até o WebSocket responder, vale a contagem que veio com a lista
+  function getVacancyData(elective: (typeof electives)[number]) {
+    const aoVivo = vacancies[elective.id];
     return {
-      enrolled: fromWs?.enrolledCount ?? 0,
-      max: maxStudents,
-      isFull: fromWs?.isFull ?? false,
+      enrolled: aoVivo?.enrolledCount ?? elective.enrolledCount,
+      max: aoVivo?.maxStudents ?? elective.maxStudents,
+      isFull: aoVivo?.isFull ?? elective.isFull,
     };
   }
 
@@ -310,8 +311,8 @@ export default function Dashboard() {
           <div className="mb-6">
             <EnrolledCard
               elective={enrolledElective}
-              enrolledCount={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).enrolled}
-              maxStudents={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).max}
+              enrolledCount={getVacancyData(enrolledElective).enrolled}
+              maxStudents={getVacancyData(enrolledElective).max}
               onUnenroll={() => unenrollMutation.mutate({ electiveId: enrolledElective.id })}
               isLoading={isActionLoading}
               periodOpen={!!isEnrollmentOpen}
@@ -334,7 +335,7 @@ export default function Dashboard() {
 
             <div className="space-y-3">
               {otherElectives.map((e) => {
-                const v = getVacancyData(e.id, e.maxStudents);
+                const v = getVacancyData(e);
                 return (
                   <AvailableCard
                     key={e.id}
