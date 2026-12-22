@@ -122,6 +122,13 @@ export async function getAllElectives(): Promise<Elective[]> {
   return db.select().from(electives).where(eq(electives.isActive, true));
 }
 
+/** Inclui as eletivas desativadas, para a administração poder reativá-las. */
+export async function getElectivesForAdmin(): Promise<Elective[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(electives);
+}
+
 export async function getElectivesByYear(year: number, track?: Elective["track"]): Promise<Elective[]> {
   const db = await getDb();
   if (!db) return [];

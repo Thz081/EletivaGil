@@ -22,6 +22,7 @@ import {
   getDb,
   getElectiveById,
   getElectivesByYear,
+  getElectivesForAdmin,
   getEnrollmentsByElective,
   getEnrollmentsByStudent,
   getEnrollmentsWithStudentsByElective,
@@ -331,7 +332,7 @@ export const appRouter = router({
   // ─── Admin ────────────────────────────────────────────────────────────────
   admin: router({
     listElectives: adminProcedure.query(async () => {
-      const electiveList = await getAllElectives();
+      const electiveList = await getElectivesForAdmin();
       const counts = await getAllEnrollmentCounts();
       return electiveList.map((e) => ({
         ...e,
