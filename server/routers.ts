@@ -129,7 +129,7 @@ export const appRouter = router({
 
         // As turmas do 1º ano de DS não participam das eletivas
         const classroom = await getClassroomById(student.classroomId);
-        if (classroom && classroom.year === 1 && classroom.track === "DS") {
+        if (classroom?.year === 1 && classroom.track === "DS" && !student.isAdmin) {
           throw new TRPCError({
             code: "FORBIDDEN",
             message: "Sua turma não pode se inscrever em eletivas",
