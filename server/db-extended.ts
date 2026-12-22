@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/mysql2";
-import { and, asc, desc, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   enrollmentPeriods,
   electives,
@@ -150,8 +150,35 @@ export async function logAuditAction(
   });
 }
 
-export async function getAuditLogs(limit = 100): Promise<any[]> {
+type Detalhes = { adminStudentId?: number; electiveId?: number; name?: string } & Record<string, unknown>;
+
+/** Traduz os ids do histórico em nomes, para a coordenação entender o que mudou. */
+export async function getAuditLogs(limit = 100) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(auditLogs).orderBy(desc(auditLogs.id)).limit(limit);
+  const logs = await db.select().from(auditLogs).orderBy(desc(auditLogs.id)).limit(limit);
+  const registros = logs.map(log => ({ ...log, details: JSON.parse(log.details ?? "{}") as Detalhes }));
+
+  const idsDeAlunos = registros.flatMap(({ details, targetId, targetType }) => [
+    details.adminStudentId, targetType === "student" ? targetId : undefined,
+  ]).filter((id): id is number => typeof id === "number");
+  const idsDeEletivas = registros.flatMap(({ details, targetId, targetType }) => [
+    details.electiveId, targetType === "elective" ? targetId : undefined,
+  ]).filter((id): id is number => typeof id === "number");
+
+  const alunos = idsDeAlunos.length === 0 ? [] : await db
+    .select({ id: students.id, name: students.name }).from(students).where(inArray(students.id, idsDeAlunos));
+  const listaDeEletivas = idsDeEletivas.length === 0 ? [] : await db
+    .select({ id: electives.id, name: electives.name }).from(electives).where(inArray(electives.id, idsDeEletivas));
+  const nomeDoAluno = new Map(alunos.map(a => [a.id, a.name]));
+  const nomeDaEletiva = new Map(listaDeEletivas.map(e => [e.id, e.name]));
+
+  return registros.map(({ id, action, targetId, targetType, details, createdAt }) => ({
+    id,
+    action,
+    createdAt,
+    admin: nomeDoAluno.get(details.adminStudentId ?? 0) ?? "Conta administrativa",
+    student: targetType === "student" ? nomeDoAluno.get(targetId ?? 0) ?? null : null,
+    elective: nomeDaEletiva.get(details.electiveId ?? (targetType === "elective" ? targetId ?? 0 : 0)) ?? details.name ?? null,
+  }));
 }

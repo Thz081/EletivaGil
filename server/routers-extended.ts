@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { router } from "./_core/trpc";
+import { getElectiveById } from "./db";
 import { adminProcedure } from "./session";
 import { broadcast } from "./vacancies";
 import {
@@ -47,9 +48,12 @@ export const adminExtendedRouter = router({
     .input(z.object({ electiveId: z.number().int() }))
     .mutation(async ({ input, ctx }) => {
       try {
+        const eletiva = await getElectiveById(input.electiveId);
         await deleteElective(input.electiveId);
         await broadcast();
-        await logAuditAction("delete_elective", ctx.admin, input.electiveId, "elective");
+        await logAuditAction("delete_elective", ctx.admin, input.electiveId, "elective", {
+          name: eletiva?.name,
+        });
         return { success: true };
       } catch (error) {
         throw new TRPCError({
