@@ -145,7 +145,7 @@ export const appRouter = router({
         ctx.res.cookie(STUDENT_COOKIE, token, {
           httpOnly: true,
           secure: isSecure,
-          sameSite: isSecure ? "none" : "lax",
+          sameSite: "lax",
           path: "/",
           maxAge: 8 * 60 * 60 * 1000,
         });
