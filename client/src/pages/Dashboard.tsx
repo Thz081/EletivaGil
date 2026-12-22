@@ -25,7 +25,7 @@ function VacancyBar({ enrolled, max }: { enrolled: number; max: number }) {
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{enrolled} inscritos</span>
+        <span>{enrolled} {enrolled === 1 ? "inscrito" : "inscritos"}</span>
         <span className={pct >= 100 ? "text-destructive font-medium" : ""}>
           {max - enrolled === 1 ? "1 vaga livre" : `${Math.max(max - enrolled, 0)} vagas livres`}
         </span>
@@ -336,7 +336,7 @@ export default function Dashboard() {
           <div>
             {enrolledElective ? (
               <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">
-                Outras eletivas disponíveis
+                Outras eletivas
               </p>
             ) : (
               <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">
