@@ -13,7 +13,8 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:?Configure MYSQL_ROOT_PASSWORD no .env}"]
+      # Pela rede: o socket responde antes de o banco aceitar conexões da aplicação
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:?Configure MYSQL_ROOT_PASSWORD no .env}"]
       interval: 10s
       timeout: 5s
       retries: 10
