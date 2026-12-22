@@ -148,7 +148,7 @@ function PeriodFormDialog({ open, onClose, onSaved, existing }: { open: boolean;
               <Label className="text-sm font-semibold">Ano</Label>
               <div className="flex gap-2">
                 {[1,2,3].map(y => (
-                  <button key={y} type="button" onClick={() => setYear(y)}
+                  <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-bold border-2 transition-all"
                     style={year === y ? { background: PE.blue, color: "white", borderColor: PE.blue } : { background: "transparent", color: "#6b7280", borderColor: "#e5e7eb" }}>
                     {y}° Ano
@@ -158,12 +158,12 @@ function PeriodFormDialog({ open, onClose, onSaved, existing }: { open: boolean;
             </div>
           )}
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold">Início</Label>
-            <Input type="datetime-local" value={startDate} onChange={e => setStartDate(e.target.value)} className="rounded-xl h-11" />
+            <Label htmlFor="periodo-inicio" className="text-sm font-semibold">Início</Label>
+            <Input id="periodo-inicio" type="datetime-local" value={startDate} onChange={e => setStartDate(e.target.value)} className="rounded-xl h-11" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold">Fim</Label>
-            <Input type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} className="rounded-xl h-11" />
+            <Label htmlFor="periodo-fim" className="text-sm font-semibold">Fim</Label>
+            <Input id="periodo-fim" type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} className="rounded-xl h-11" />
           </div>
           {startDate && endDate && new Date(startDate) >= new Date(endDate) && (
             <div className="flex items-center gap-2 text-xs text-red-600 bg-red-50 p-3 rounded-xl">
@@ -257,13 +257,13 @@ function EditElectiveDialog({ elective, open, onClose, onSaved }: { elective: El
             { label: "Descrição", value: description, set: setDescription },
           ].map(({ label, value, set }) => (
             <div key={label} className="space-y-1.5">
-              <Label className="text-sm font-semibold">{label}</Label>
-              <Input value={value} onChange={e => set(e.target.value)} className="rounded-xl h-11" />
+              <Label htmlFor={`editar-${label}`} className="text-sm font-semibold">{label}</Label>
+              <Input id={`editar-${label}`} value={value} onChange={e => set(e.target.value)} className="rounded-xl h-11" />
             </div>
           ))}
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold">Vagas máximas</Label>
-            <Input type="number" min={1} max={100} value={maxStudents} onChange={e => setMaxStudents(Number(e.target.value))} className="rounded-xl h-11" />
+            <Label htmlFor="editar-vagas" className="text-sm font-semibold">Vagas máximas</Label>
+            <Input id="editar-vagas" type="number" min={1} max={100} value={maxStudents} onChange={e => setMaxStudents(Number(e.target.value))} className="rounded-xl h-11" />
           </div>
         </div>
         <DialogFooter>
