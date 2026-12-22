@@ -180,17 +180,6 @@ export async function countEnrollmentsByElective(electiveId: number): Promise<nu
   return Number(result[0]?.count ?? 0);
 }
 
-export async function getEnrollmentCountsForYear(year: number): Promise<Record<number, number>> {
-  const db = await getDb();
-  if (!db) return {};
-  const yearElectives = await getElectivesByYear(year);
-  const counts: Record<number, number> = {};
-  for (const e of yearElectives) {
-    counts[e.id] = await countEnrollmentsByElective(e.id);
-  }
-  return counts;
-}
-
 export async function getAllEnrollmentCounts(): Promise<Record<number, number>> {
   const db = await getDb();
   if (!db) return {};

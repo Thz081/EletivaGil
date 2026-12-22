@@ -22,7 +22,6 @@ import {
   getDb,
   getElectiveById,
   getElectivesByYear,
-  getEnrollmentCountsForYear,
   getEnrollmentsByElective,
   getEnrollmentsByStudent,
   getEnrollmentsWithStudentsByElective,
@@ -182,7 +181,7 @@ export const appRouter = router({
       .input(z.object({ year: z.number().int().min(1).max(3) }))
       .query(async ({ input }) => {
         const electiveList = await getElectivesByYear(input.year);
-        const counts = await getEnrollmentCountsForYear(input.year);
+        const counts = await getAllEnrollmentCounts();
         return electiveList.map((e) => ({
           ...e,
           enrolledCount: counts[e.id] ?? 0,
