@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser,
@@ -302,6 +302,7 @@ export async function getFullEnrollmentReport() {
 export async function createStudentSession(studentId: number, token: string, expiresAt: Date) {
   const db = await getDb();
   if (!db) return;
+  await db.delete(studentSessions).where(lt(studentSessions.expiresAt, new Date()));
   await db.insert(studentSessions).values({ studentId, token, expiresAt });
 }
 
