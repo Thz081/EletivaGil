@@ -206,10 +206,9 @@ export default function Dashboard() {
   const classroomName = (student as any)?.classroom?.name ?? "";
   const classroomColorHex = (student as any)?.classroom?.colorHex ?? "#2980B9";
 
-  const { data: electives = [], isLoading: electivesLoading } = trpc.electives.listByYear.useQuery(
-    { year },
-    { enabled: !!student }
-  );
+  const { data: electives = [], isLoading: electivesLoading } = trpc.electives.available.useQuery(undefined, {
+    enabled: !!student,
+  });
 
   const { data: myEnrollment } = trpc.electives.myEnrollment.useQuery(undefined, { enabled: !!student });
   const { data: enrollmentPeriod } = trpc.electives.enrollmentPeriod.useQuery(undefined, { enabled: !!student });
@@ -356,7 +355,7 @@ export default function Dashboard() {
         {!electivesLoading && electives.length === 0 && (
           <div className="text-center py-12">
             <BookOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-            <p className="text-muted-foreground">Nenhuma eletiva disponível para o seu ano.</p>
+            <p className="text-muted-foreground">Nenhuma eletiva disponível para a sua turma.</p>
           </div>
         )}
 
