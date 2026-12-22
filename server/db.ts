@@ -122,13 +122,17 @@ export async function getAllElectives(): Promise<Elective[]> {
   return db.select().from(electives).where(eq(electives.isActive, true));
 }
 
-export async function getElectivesByYear(year: number): Promise<Elective[]> {
+export async function getElectivesByYear(year: number, track?: Elective["track"]): Promise<Elective[]> {
   const db = await getDb();
   if (!db) return [];
   return db
     .select()
     .from(electives)
-    .where(and(eq(electives.year, year), eq(electives.isActive, true)));
+    .where(and(
+      eq(electives.year, year),
+      eq(electives.isActive, true),
+      track ? eq(electives.track, track) : undefined
+    ));
 }
 
 export async function getElectiveById(id: number): Promise<Elective | undefined> {

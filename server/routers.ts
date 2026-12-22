@@ -200,6 +200,19 @@ export const appRouter = router({
       }));
     }),
 
+    // Eletivas que o aluno pode escolher, conforme o ano e o curso da turma
+    available: studentProcedure.query(async ({ ctx }) => {
+      const classroom = await getClassroomById(ctx.student.classroomId);
+      if (!classroom) return [];
+      const electiveList = await getElectivesByYear(classroom.year, classroom.track);
+      const counts = await getAllEnrollmentCounts();
+      return electiveList.map((e) => ({
+        ...e,
+        enrolledCount: counts[e.id] ?? 0,
+        isFull: (counts[e.id] ?? 0) >= e.maxStudents,
+      }));
+    }),
+
     myEnrollment: studentProcedure.query(async ({ ctx }) => {
       const { student } = ctx;
       const enrollment = await getStudentEnrollment(student.id);
