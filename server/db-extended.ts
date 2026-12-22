@@ -54,6 +54,20 @@ export async function getAllEnrollmentPeriods(): Promise<EnrollmentPeriod[]> {
   return db.select().from(enrollmentPeriods);
 }
 
+/** Procura outro período ativo do mesmo ano que coincida com o intervalo. */
+export async function findOverlappingPeriod(year: number, startDate: Date, endDate: Date, ignoreId = 0) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [periodo] = await db.select().from(enrollmentPeriods).where(and(
+    eq(enrollmentPeriods.year, year),
+    eq(enrollmentPeriods.isActive, true),
+    ne(enrollmentPeriods.id, ignoreId),
+    lt(enrollmentPeriods.startDate, endDate),
+    gt(enrollmentPeriods.endDate, startDate)
+  )).limit(1);
+  return periodo;
+}
+
 export async function createEnrollmentPeriod(data: InsertEnrollmentPeriod): Promise<void> {
   const db = await getDb();
   if (!db) return;

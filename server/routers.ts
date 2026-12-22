@@ -41,6 +41,7 @@ import {
   getStudentEnrollment,
   getAllEnrollmentPeriods,
   createEnrollmentPeriod,
+  findOverlappingPeriod,
   logAuditAction,
   updateEnrollmentPeriod,
 } from "./db-extended";
@@ -368,6 +369,9 @@ export const appRouter = router({
         }).refine((p) => p.startDate < p.endDate, "O início deve ser antes do fim")
       )
       .mutation(async ({ input, ctx }) => {
+        if (await findOverlappingPeriod(input.year, input.startDate, input.endDate)) {
+          throw new TRPCError({ code: "CONFLICT", message: "Já existe um período ativo para este ano nessas datas" });
+        }
         await createEnrollmentPeriod({
           year: input.year,
           startDate: input.startDate,
@@ -391,8 +395,13 @@ export const appRouter = router({
         const { id, ...data } = input;
         const atual = (await getAllEnrollmentPeriods()).find((p) => p.id === id);
         if (!atual) throw new TRPCError({ code: "NOT_FOUND", message: "Período não encontrado" });
-        if ((data.startDate ?? atual.startDate) >= (data.endDate ?? atual.endDate)) {
+        const inicio = data.startDate ?? atual.startDate;
+        const fim = data.endDate ?? atual.endDate;
+        if (inicio >= fim) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "O início deve ser antes do fim" });
+        }
+        if ((data.isActive ?? atual.isActive) && (await findOverlappingPeriod(atual.year, inicio, fim, id))) {
+          throw new TRPCError({ code: "CONFLICT", message: "Já existe um período ativo para este ano nessas datas" });
         }
         await updateEnrollmentPeriod(id, data);
         await logAuditAction("update_period", ctx.admin, id, "enrollment_period", data);
