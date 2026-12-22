@@ -1,0 +1,1 @@
+CREATE INDEX `enrollments_electiveId_idx` ON `enrollments` (`electiveId`);
