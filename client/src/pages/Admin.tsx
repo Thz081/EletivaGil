@@ -243,6 +243,7 @@ function EditElectiveDialog({ elective, open, onClose, onSaved }: { elective: El
   const [description, setDescription] = useState(elective.description ?? "");
   const [maxStudents, setMaxStudents] = useState(elective.maxStudents);
   const updateM = trpc.admin.updateElective.useMutation({ onSuccess: () => { toast.success("Eletiva atualizada!"); onSaved(); onClose(); }, onError: e => toast.error(e.message) });
+  const deleteM = trpc.adminExtended.deleteElective.useMutation({ onSuccess: () => { toast.success("Eletiva excluída!"); onSaved(); onClose(); }, onError: e => toast.error(e.message) });
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -270,6 +271,12 @@ function EditElectiveDialog({ elective, open, onClose, onSaved }: { elective: El
         </div>
         <DialogFooter>
           <Button variant="outline" className="rounded-xl" onClick={onClose}>Cancelar</Button>
+          {elective.enrolledCount === 0 && (
+            <Button variant="ghost" className="rounded-xl text-red-700 hover:text-red-800 sm:mr-auto" disabled={deleteM.isPending}
+              onClick={() => { if (confirm(`Excluir a eletiva ${elective.name}?`)) deleteM.mutate({ electiveId: elective.id }); }}>
+              Excluir
+            </Button>
+          )}
           <Button className="rounded-xl border-0 text-white" style={{ background: PE.blue }}
             onClick={() => updateM.mutate({ id: elective.id, name, teacherName, description, maxStudents })} disabled={updateM.isPending}>
             {updateM.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}Salvar
