@@ -149,7 +149,7 @@ export default function Login() {
         <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-10 items-start">
 
           {/* ── Lado esquerdo: informações ── */}
-          <div className="space-y-6 pt-2">
+          <div className="space-y-6 pt-2 order-2 lg:order-1">
             {/* Badge ano */}
             <div className="inline-flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-full shadow-md"
               style={{ background: PE.blue }}>
@@ -207,7 +207,7 @@ export default function Login() {
           </div>
 
           {/* ── Lado direito: formulário ── */}
-          <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden order-1 lg:order-2">
 
             {/* Header do card */}
             <div style={{ background: PE.blue }} className="px-7 pt-6 pb-5">
