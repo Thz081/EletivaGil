@@ -218,8 +218,9 @@ export async function enrollStudent(studentId: number, electiveId: number) {
       .from(enrollments).where(eq(enrollments.electiveId, electiveId));
     if (Number(row.total) >= elective.maxStudents) return "full" as const;
 
-    await tx.insert(enrollments).values({ studentId, electiveId });
-    return "enrolled" as const;
+    // O índice único do aluno decide quando dois cliques chegam juntos
+    const [resultado] = await tx.insert(enrollments).ignore().values({ studentId, electiveId });
+    return resultado.affectedRows === 1 ? ("enrolled" as const) : ("already_enrolled" as const);
   });
 }
 

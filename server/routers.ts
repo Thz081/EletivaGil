@@ -281,6 +281,9 @@ export const appRouter = router({
         if (result === "unavailable") {
           throw new TRPCError({ code: "NOT_FOUND", message: "Eletiva indisponível" });
         }
+        if (result === "already_enrolled") {
+          throw new TRPCError({ code: "CONFLICT", message: "Você já está inscrito em uma eletiva" });
+        }
         if (result === "full") {
           throw new TRPCError({
             code: "CONFLICT",
