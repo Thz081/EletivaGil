@@ -11,7 +11,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  GraduationCap, LogOut, BookOpen, Users, CheckCircle2,
+  GraduationCap, LogOut, BookOpen, CheckCircle2,
   XCircle, Lock, Clock,
 } from "lucide-react";
 import { toast } from "sonner";

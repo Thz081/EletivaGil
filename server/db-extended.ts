@@ -1,4 +1,3 @@
-import { drizzle } from "drizzle-orm/mysql2";
 import { and, asc, desc, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   enrollmentPeriods,

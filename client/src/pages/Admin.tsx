@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  GraduationCap, Edit2, Users, BookOpen, ChevronRight, FileSpreadsheet,
+  Edit2, Users, BookOpen, ChevronRight, FileSpreadsheet,
   FileText, ArrowLeft, Loader2, School, Calendar, Plus, ToggleLeft,
   ToggleRight, Clock, CheckCircle2, XCircle, AlertCircle, ShieldCheck,
 } from "lucide-react";

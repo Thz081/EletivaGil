@@ -2,10 +2,8 @@
 
 import { COOKIE_NAME } from "@shared/const";
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { classrooms, electives, enrollments, students } from "../drizzle/schema";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
@@ -16,24 +14,19 @@ import {
   deleteStudentSession,
   enrollStudent,
   getAllClassrooms,
-  getAllElectives,
   getAllEnrollmentCounts,
   getClassroomById,
-  getDb,
   getElectiveById,
   getElectivesByYear,
   getElectivesForAdmin,
-  getEnrollmentsByElective,
   getEnrollmentsByStudent,
   getEnrollmentsWithStudentsByElective,
   getFullEnrollmentReport,
   getStudentByMatricula,
-  getStudentById,
   getStudentsWithEnrollment,
   isStudentEnrolled,
   unenrollStudent,
   updateElective,
-  upsertUser,
 } from "./db";
 import {
   getEnrollmentPeriodByYear,
