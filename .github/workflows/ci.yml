@@ -41,7 +41,7 @@ jobs:
       - run: pnpm test
       - name: Migrar e testar no MySQL descartável
         env:
-          DATABASE_URL: mysql://runner:local_test@127.0.0.1:3306/app_test
+          DATABASE_URL: mysql://runner:local_test@127.0.0.1:3306/app_test?allowPublicKeyRetrieval=true
         run: |
           pnpm exec drizzle-kit migrate
           pnpm test:integration

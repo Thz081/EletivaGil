@@ -7,7 +7,7 @@ import { appRouter } from "../server/routers";
 
 vi.mock("../server/vacancies", () => ({ broadcast: vi.fn() }));
 
-if (!process.env.DATABASE_URL?.match(/^mysql:\/\/[^@]+@(localhost|127\.0\.0\.1)(:\d+)?\/app_test$/)) {
+if (!process.env.DATABASE_URL?.match(/^mysql:\/\/[^@]+@(localhost|127\.0\.0\.1)(:\d+)?\/app_test(\?|$)/)) {
   throw new Error("Use um MySQL local descartável com o banco app_test");
 }
 
