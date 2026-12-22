@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   GraduationCap, LogOut, BookOpen, Users, CheckCircle2,
   XCircle, AlertCircle, Clock, Lock,
 } from "lucide-react";
@@ -72,15 +76,30 @@ function EnrolledCard({
 
       {periodOpen && (
         <div className="mt-4 pt-4 border-t border-primary/20">
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full text-destructive border-destructive/30 hover:bg-destructive/5 hover:text-destructive"
-            onClick={onUnenroll}
-            disabled={isLoading}
-          >
-            Cancelar inscrição
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-destructive border-destructive/30 hover:bg-destructive/5 hover:text-destructive"
+                disabled={isLoading}
+              >
+                Cancelar inscrição
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Cancelar a inscrição em {elective.name}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Sua vaga fica livre na hora e outra pessoa pode ocupá-la antes de você voltar.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Manter inscrição</AlertDialogCancel>
+                <AlertDialogAction onClick={onUnenroll}>Cancelar inscrição</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
     </div>
