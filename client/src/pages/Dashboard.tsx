@@ -294,7 +294,7 @@ export default function Dashboard() {
               elective={enrolledElective}
               enrolledCount={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).enrolled}
               maxStudents={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).max}
-              onUnenroll={() => unenrollMutation.mutate(undefined as any)}
+              onUnenroll={() => unenrollMutation.mutate({ electiveId: enrolledElective.id })}
               isLoading={isActionLoading}
               periodOpen={!!isEnrollmentOpen}
             />
