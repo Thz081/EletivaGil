@@ -86,15 +86,6 @@ export async function deleteElective(id: number): Promise<void> {
   });
 }
 
-export async function getElectivesByYearAndTrack(year: number, track: "ADM" | "DS"): Promise<any[]> {
-  const db = await getDb();
-  if (!db) return [];
-  return db
-    .select()
-    .from(electives)
-    .where(and(eq(electives.year, year), eq(electives.track, track), eq(electives.isActive, true)));
-}
-
 // ─── Student Enrollment Management ───────────────────────────────────────────
 export async function getStudentEnrollment(studentId: number): Promise<any | undefined> {
   const db = await getDb();

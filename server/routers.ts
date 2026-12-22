@@ -161,35 +161,8 @@ export const appRouter = router({
     }),
   }),
 
-  // ─── Classrooms ───────────────────────────────────────────────────────────
-  classrooms: router({
-    list: publicProcedure.query(getAllClassrooms),
-  }),
-
   // ─── Electives ────────────────────────────────────────────────────────────
   electives: router({
-    listByYear: publicProcedure
-      .input(z.object({ year: z.number().int().min(1).max(3) }))
-      .query(async ({ input }) => {
-        const electiveList = await getElectivesByYear(input.year);
-        const counts = await getAllEnrollmentCounts();
-        return electiveList.map((e) => ({
-          ...e,
-          enrolledCount: counts[e.id] ?? 0,
-          isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-        }));
-      }),
-
-    listAll: publicProcedure.query(async () => {
-      const electiveList = await getAllElectives();
-      const counts = await getAllEnrollmentCounts();
-      return electiveList.map((e) => ({
-        ...e,
-        enrolledCount: counts[e.id] ?? 0,
-        isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-      }));
-    }),
-
     // Eletivas que o aluno pode escolher, conforme o ano e o curso da turma
     available: studentProcedure.query(async ({ ctx }) => {
       const classroom = await getClassroomById(ctx.student.classroomId);
