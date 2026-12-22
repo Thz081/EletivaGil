@@ -41,6 +41,7 @@ import {
   getStudentEnrollment,
   getAllEnrollmentPeriods,
   createEnrollmentPeriod,
+  logAuditAction,
   updateEnrollmentPeriod,
 } from "./db-extended";
 import { broadcast } from "./vacancies";
@@ -332,7 +333,7 @@ export const appRouter = router({
           isActive: z.boolean().optional(),
         })
       )
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
         const { id, ...data } = input;
         if (data.maxStudents !== undefined) {
           const inscritos = await countEnrollmentsByElective(id);
@@ -344,6 +345,7 @@ export const appRouter = router({
           }
         }
         await updateElective(id, data);
+        await logAuditAction("update_elective", ctx.admin, id, "elective", data);
         await broadcast();
         return { success: true };
       }),
@@ -365,13 +367,14 @@ export const appRouter = router({
           endDate: z.coerce.date(),
         }).refine((p) => p.startDate < p.endDate, "O início deve ser antes do fim")
       )
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
         await createEnrollmentPeriod({
           year: input.year,
           startDate: input.startDate,
           endDate: input.endDate,
           isActive: true,
         });
+        await logAuditAction("create_period", ctx.admin, undefined, "enrollment_period", input);
         return { success: true };
       }),
 
@@ -384,7 +387,7 @@ export const appRouter = router({
           isActive: z.boolean().optional(),
         })
       )
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
         const { id, ...data } = input;
         const atual = (await getAllEnrollmentPeriods()).find((p) => p.id === id);
         if (!atual) throw new TRPCError({ code: "NOT_FOUND", message: "Período não encontrado" });
@@ -392,6 +395,7 @@ export const appRouter = router({
           throw new TRPCError({ code: "BAD_REQUEST", message: "O início deve ser antes do fim" });
         }
         await updateEnrollmentPeriod(id, data);
+        await logAuditAction("update_period", ctx.admin, id, "enrollment_period", data);
         return { success: true };
       }),
   }),
