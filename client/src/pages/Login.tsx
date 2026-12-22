@@ -91,14 +91,16 @@ export default function Login() {
   }
   function handleAno(v: string) { setAno(v.replace(/\D/g, "").slice(0, 4)); }
 
-  function handleSubmit() {
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     setError("");
     if (!matricula.trim()) { setError("Informe sua matrícula."); return; }
     if (dia.length < 2 || mes.length < 2 || ano.length < 4) {
       setError("Informe a data de nascimento completa."); return;
     }
     const dateStr = `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
-    if (isNaN(new Date(dateStr).getTime())) { setError("Data de nascimento inválida."); return; }
+    const data = new Date(`${dateStr}T00:00:00Z`);
+    if (isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== dateStr) { setError("Data de nascimento inválida."); return; }
     loginMutation.mutate({ matricula: matricula.trim().toUpperCase(), birthDate: dateStr });
   }
 
@@ -224,11 +226,12 @@ export default function Login() {
             <PEStripe h="3px" />
 
             {/* Campos */}
-            <div className="px-7 py-6 space-y-5">
+            <form onSubmit={handleSubmit} className="px-7 py-6 space-y-5">
               {/* Matrícula */}
               <div className="space-y-1.5">
-                <Label className="text-sm font-semibold text-gray-700">Matrícula</Label>
+                <Label htmlFor="matricula" className="text-sm font-semibold text-gray-700">Matrícula</Label>
                 <Input
+                  id="matricula"
                   type="text" inputMode="text" placeholder="Ex: 3868334"
                   value={matricula} onChange={(e) => setMatricula(e.target.value.toUpperCase())}
                   className="h-12 font-mono tracking-widest text-center text-base rounded-xl border-gray-200 focus:border-[#003087]"
@@ -237,8 +240,8 @@ export default function Login() {
               </div>
 
               {/* Data de Nascimento */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-gray-700">Data de Nascimento</Label>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold text-gray-700">Data de Nascimento</legend>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { placeholder: "DD", label: "Dia", value: dia, onChange: handleDia, ref: undefined },
@@ -246,21 +249,21 @@ export default function Login() {
                     { placeholder: "AAAA", label: "Ano", value: ano, onChange: handleAno, ref: anoRef },
                   ].map(({ placeholder, label, value, onChange, ref }) => (
                     <div key={label} className="space-y-1">
-                      <p className="text-xs text-gray-400 text-center">{label}</p>
+                      <Label htmlFor={`nascimento-${label}`} className="block text-xs font-normal text-gray-600 text-center">{label}</Label>
                       <Input
-                        ref={ref as any}
+                        id={`nascimento-${label}`}
+                        ref={ref}
                         type="text" inputMode="numeric" placeholder={placeholder}
                         maxLength={placeholder === "AAAA" ? 4 : 2}
                         value={value}
                         onChange={(e) => onChange(e.target.value)}
                         className="h-12 text-center font-mono text-base tracking-widest rounded-xl border-gray-200 focus:border-[#003087]"
                         disabled={loginMutation.isPending}
-                        onKeyDown={placeholder === "AAAA" ? (e) => e.key === "Enter" && handleSubmit() : undefined}
                       />
                     </div>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Erro */}
               {error && (
@@ -272,7 +275,7 @@ export default function Login() {
 
               {/* Botão */}
               <button
-                onClick={handleSubmit}
+                type="submit"
                 disabled={loginMutation.isPending}
                 className="w-full h-13 py-3.5 rounded-xl font-bold text-base text-white transition-all duration-200 disabled:opacity-60 flex items-center justify-center gap-2"
                 style={{ background: PE.blue, boxShadow: `0 4px 16px ${PE.blue}40` }}
@@ -291,7 +294,7 @@ export default function Login() {
                   Painel Admin
                 </a>
               </p>
-            </div>
+            </form>
           </div>
 
         </div>
