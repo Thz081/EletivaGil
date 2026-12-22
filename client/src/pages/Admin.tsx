@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import * as XLSX from "xlsx";
+import { escaparHtml, nomeDeAba } from "@/lib/relatorio";
 
 /* ─── PE Brand ─────────────────────────────────────────────────────────────── */
 const PE = {
@@ -490,13 +491,14 @@ export default function Admin() {
         "Professor(a)": r.teacherName, "Data": new Date(r.enrolledAt).toLocaleDateString("pt-BR"),
       }))), `${year}° Ano`);
     }
-    const names = Array.from(new Set(report.map(r => r.electiveName)));
-    for (const n of names) {
-      const d = report.filter(r => r.electiveName === n);
+    const abas = new Set(["1° ano", "2° ano", "3° ano"]);
+    // Agrupa pelo id: eletivas de anos diferentes podem ter o mesmo nome
+    for (const id of Array.from(new Set(report.map(r => r.electiveId)))) {
+      const d = report.filter(r => r.electiveId === id);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d.map((r,i) => ({
         "#": i+1, Aluno: r.studentName, "Matrícula": r.studentMatricula, Turma: r.classroomName??"",
         Ano: `${r.classroomYear}° Ano`, Curso: r.classroomTrack??"", "Data": new Date(r.enrolledAt).toLocaleDateString("pt-BR"),
-      }))), n.substring(0,31));
+      }))), nomeDeAba(d[0].electiveName, abas));
     }
     XLSX.writeFile(wb, `eletivas_${new Date().toISOString().split("T")[0]}.xlsx`);
     toast.success("Planilha exportada!");
@@ -527,16 +529,19 @@ export default function Admin() {
       const names = Array.from(new Set(yd.map(r => r.electiveName)));
       for (const n of names) {
         const d = yd.filter(r => r.electiveName === n);
-        html += `<h3>${n} — ${d[0]?.teacherName??""} (${d.length} alunos)</h3>
+        html += `<h3>${escaparHtml(n)} — ${escaparHtml(d[0]?.teacherName)} (${d.length} alunos)</h3>
           <table><thead><tr><th>#</th><th>Aluno</th><th>Matrícula</th><th>Turma</th><th>Inscrito em</th></tr></thead><tbody>
-          ${d.map((r,i) => `<tr><td>${i+1}</td><td>${r.studentName}</td><td>${r.studentMatricula}</td><td>${r.classroomName??""}</td><td>${new Date(r.enrolledAt).toLocaleDateString("pt-BR")}</td></tr>`).join("")}
+          ${d.map((r,i) => `<tr><td>${i+1}</td><td>${escaparHtml(r.studentName)}</td><td>${escaparHtml(r.studentMatricula)}</td><td>${escaparHtml(r.classroomName)}</td><td>${new Date(r.enrolledAt).toLocaleDateString("pt-BR")}</td></tr>`).join("")}
           </tbody></table>`;
       }
     }
     html += `</body></html>`;
     const w = window.open("","_blank");
-    if (w) { w.document.write(html); w.document.close(); w.print(); }
-    toast.success("PDF aberto!");
+    if (!w) {
+      toast.error("Permita janelas neste site para abrir o relatório.");
+      return;
+    }
+    w.document.write(html); w.document.close(); w.print();
   };
 
   const totalEnrolled = electives.reduce((a, e) => a + e.enrolledCount, 0);
