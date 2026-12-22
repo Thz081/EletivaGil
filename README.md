@@ -31,7 +31,7 @@ pnpm build
 pnpm start
 ```
 
-`docker-compose.yml` prepara MySQL, aplicação e Nginx. Use senhas próprias no ambiente, ajuste o domínio em `nginx.conf` e providencie os certificados para o proxy TLS. A implantação também precisa das migrações e dos dados iniciais do ambiente.
+`docker-compose.yml` prepara MySQL, aplicação e Nginx. Use senhas próprias no ambiente, ajuste o domínio em `nginx.conf` e providencie os certificados para o proxy TLS. As migrações rodam sozinhas antes de a aplicação iniciar. Fora do Compose, use `pnpm build && pnpm db:migrate`. A implantação ainda precisa dos dados iniciais do ambiente.
 
 ### Integração com MySQL descartável
 
