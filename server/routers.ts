@@ -9,7 +9,6 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { adminProcedure, getSessionStudent, getStudentToken, isAdmin, STUDENT_COOKIE, studentProcedure } from "./session";
 import {
-  countEnrollmentsByElective,
   createStudentSession,
   deleteStudentSession,
   enrollStudent,
@@ -33,10 +32,8 @@ import {
   isEnrollmentPeriodActive,
   getStudentEnrollment,
   getAllEnrollmentPeriods,
-  createEnrollmentPeriod,
-  findOverlappingPeriod,
+  salvarPeriodo,
   logAuditAction,
-  updateEnrollmentPeriod,
 } from "./db-extended";
 import { broadcast } from "./vacancies";
 import { adminExtendedRouter } from "./routers-extended";
@@ -329,16 +326,14 @@ export const appRouter = router({
       )
       .mutation(async ({ input, ctx }) => {
         const { id, ...data } = input;
-        if (data.maxStudents !== undefined) {
-          const inscritos = await countEnrollmentsByElective(id);
-          if (data.maxStudents < inscritos) {
-            throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: `Já há ${inscritos} inscritos. O limite não pode ficar abaixo disso.`,
-            });
-          }
+        const resultado = await updateElective(id, data);
+        if (resultado.status === "ausente") throw new TRPCError({ code: "NOT_FOUND", message: "Eletiva não encontrada" });
+        if (resultado.status === "lotada") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `Já há ${resultado.inscritos} inscritos. O limite não pode ficar abaixo disso.`,
+          });
         }
-        await updateElective(id, data);
         await logAuditAction("update_elective", ctx.admin, id, "elective", data);
         await broadcast();
         return { success: true };
@@ -362,15 +357,7 @@ export const appRouter = router({
         }).refine((p) => p.startDate < p.endDate, "O início deve ser antes do fim")
       )
       .mutation(async ({ input, ctx }) => {
-        if (await findOverlappingPeriod(input.year, input.startDate, input.endDate)) {
-          throw new TRPCError({ code: "CONFLICT", message: "Já existe um período ativo para este ano nessas datas" });
-        }
-        await createEnrollmentPeriod({
-          year: input.year,
-          startDate: input.startDate,
-          endDate: input.endDate,
-          isActive: true,
-        });
+        validarPeriodo(await salvarPeriodo({ novo: { ...input, isActive: true } }));
         await logAuditAction("create_period", ctx.admin, undefined, "enrollment_period", input);
         return { success: true };
       }),
@@ -386,17 +373,7 @@ export const appRouter = router({
       )
       .mutation(async ({ input, ctx }) => {
         const { id, ...data } = input;
-        const atual = (await getAllEnrollmentPeriods()).find((p) => p.id === id);
-        if (!atual) throw new TRPCError({ code: "NOT_FOUND", message: "Período não encontrado" });
-        const inicio = data.startDate ?? atual.startDate;
-        const fim = data.endDate ?? atual.endDate;
-        if (inicio >= fim) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "O início deve ser antes do fim" });
-        }
-        if ((data.isActive ?? atual.isActive) && (await findOverlappingPeriod(atual.year, inicio, fim, id))) {
-          throw new TRPCError({ code: "CONFLICT", message: "Já existe um período ativo para este ano nessas datas" });
-        }
-        await updateEnrollmentPeriod(id, data);
+        validarPeriodo(await salvarPeriodo({ id, dados: data }));
         await logAuditAction("update_period", ctx.admin, id, "enrollment_period", data);
         return { success: true };
       }),
@@ -409,3 +386,9 @@ export const appRouter = router({
 export type AppRouter = typeof appRouter;
 
 
+
+function validarPeriodo(resultado: Awaited<ReturnType<typeof salvarPeriodo>>) {
+  if (resultado === "ausente") throw new TRPCError({ code: "NOT_FOUND", message: "Período não encontrado" });
+  if (resultado === "invalido") throw new TRPCError({ code: "BAD_REQUEST", message: "O início deve ser antes do fim" });
+  if (resultado === "conflito") throw new TRPCError({ code: "CONFLICT", message: "Já existe um período ativo para este ano nessas datas" });
+}

@@ -162,10 +162,22 @@ export async function getElectiveById(id: number): Promise<Elective | undefined>
 export async function updateElective(
   id: number,
   data: Partial<Pick<Elective, "name" | "teacherName" | "description" | "maxStudents" | "isActive">>
-): Promise<void> {
+) {
   const db = await getDb();
-  if (!db) return;
-  await db.update(electives).set(data).where(eq(electives.id, id));
+  if (!db) throw new Error("Banco indisponível");
+  return db.transaction(async tx => {
+    const [atual] = await tx.select().from(electives).where(eq(electives.id, id)).for("update");
+    if (!atual) return { status: "ausente" } as const;
+    if (data.maxStudents !== undefined) {
+      const [row] = await tx.select({ total: sql<number>`count(*)` }).from(enrollments)
+        .where(eq(enrollments.electiveId, id));
+      if (Number(row.total) > data.maxStudents) {
+        return { status: "lotada", inscritos: Number(row.total) } as const;
+      }
+    }
+    await tx.update(electives).set(data).where(eq(electives.id, id));
+    return { status: "salva" } as const;
+  });
 }
 
 export async function createElective(data: InsertElective): Promise<void> {

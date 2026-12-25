@@ -53,33 +53,38 @@ export async function getAllEnrollmentPeriods(): Promise<EnrollmentPeriod[]> {
   return db.select().from(enrollmentPeriods);
 }
 
-/** Procura outro período ativo do mesmo ano que coincida com o intervalo. */
-export async function findOverlappingPeriod(year: number, startDate: Date, endDate: Date, ignoreId = 0) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const [periodo] = await db.select().from(enrollmentPeriods).where(and(
-    eq(enrollmentPeriods.year, year),
-    eq(enrollmentPeriods.isActive, true),
-    ne(enrollmentPeriods.id, ignoreId),
-    lt(enrollmentPeriods.startDate, endDate),
-    gt(enrollmentPeriods.endDate, startDate)
-  )).limit(1);
-  return periodo;
-}
+type AlteracaoPeriodo = Partial<Pick<EnrollmentPeriod, "startDate" | "endDate" | "isActive">>;
+type Periodo = { novo: InsertEnrollmentPeriod } | { id: number; dados: AlteracaoPeriodo };
 
-export async function createEnrollmentPeriod(data: InsertEnrollmentPeriod): Promise<void> {
+export async function salvarPeriodo(input: Periodo) {
   const db = await getDb();
-  if (!db) return;
-  await db.insert(enrollmentPeriods).values(data);
-}
+  if (!db) throw new Error("Banco indisponível");
 
-export async function updateEnrollmentPeriod(
-  id: number,
-  data: Partial<Pick<EnrollmentPeriod, "startDate" | "endDate" | "isActive">>
-): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  await db.update(enrollmentPeriods).set(data).where(eq(enrollmentPeriods.id, id));
+  // A tabela é pequena. Trave os períodos na mesma ordem até concluir a gravação.
+  const gravar = () => db.transaction(async tx => {
+    const todos = await tx.select().from(enrollmentPeriods).orderBy(asc(enrollmentPeriods.id)).for("update");
+    const atual = "id" in input ? todos.find(p => p.id === input.id) : undefined;
+    if ("id" in input && !atual) return "ausente" as const;
+    const periodo = "novo" in input ? input.novo : { ...atual!, ...input.dados };
+    if (periodo.startDate >= periodo.endDate) return "invalido" as const;
+    if (periodo.isActive !== false && todos.some(p =>
+      p.id !== atual?.id && p.isActive && p.year === periodo.year &&
+      p.startDate < periodo.endDate && p.endDate > periodo.startDate
+    )) return "conflito" as const;
+
+    if ("novo" in input) await tx.insert(enrollmentPeriods).values(input.novo);
+    else await tx.update(enrollmentPeriods).set(input.dados).where(eq(enrollmentPeriods.id, input.id));
+    return "salvo" as const;
+  }, { isolationLevel: "repeatable read" });
+
+  try {
+    return await gravar();
+  } catch (erro) {
+    // Na primeira inserção duas transações podem travar a mesma lacuna do índice.
+    const falha = erro as { code?: string; cause?: { code?: string } };
+    if ((falha.cause?.code ?? falha.code) !== "ER_LOCK_DEADLOCK") throw erro;
+    return gravar();
+  }
 }
 
 // ─── Elective Extended Functions ─────────────────────────────────────────────
