@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useStudentAuth } from "@/hooks/useStudentAuth";
@@ -7,14 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
-  GraduationCap, LogOut, BookOpen, Users, CheckCircle2,
-  XCircle, AlertCircle, Clock, Lock,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  GraduationCap, LogOut, BookOpen, CheckCircle2,
+  XCircle, Lock, Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-
-const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
 
 // ─── Barra de vagas ──────────────────────────────────────────────────────────
 function VacancyBar({ enrolled, max }: { enrolled: number; max: number }) {
@@ -23,8 +25,10 @@ function VacancyBar({ enrolled, max }: { enrolled: number; max: number }) {
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{enrolled} inscritos</span>
-        <span className={pct >= 100 ? "text-destructive font-medium" : ""}>{max - enrolled} vagas</span>
+        <span>{enrolled} {enrolled === 1 ? "inscrito" : "inscritos"}</span>
+        <span className={pct >= 100 ? "text-destructive font-medium" : ""}>
+          {max - enrolled === 1 ? "1 vaga livre" : `${Math.max(max - enrolled, 0)} vagas livres`}
+        </span>
       </div>
       <div className="h-2 rounded-full bg-muted overflow-hidden">
         <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${pct}%` }} />
@@ -72,15 +76,30 @@ function EnrolledCard({
 
       {periodOpen && (
         <div className="mt-4 pt-4 border-t border-primary/20">
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full text-destructive border-destructive/30 hover:bg-destructive/5 hover:text-destructive"
-            onClick={onUnenroll}
-            disabled={isLoading}
-          >
-            Cancelar inscrição
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-destructive border-destructive/30 hover:bg-destructive/5 hover:text-destructive"
+                disabled={isLoading}
+              >
+                Cancelar inscrição
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Cancelar a inscrição em {elective.name}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Sua vaga fica livre na hora e outra pessoa pode ocupá-la antes de você voltar.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Manter inscrição</AlertDialogCancel>
+                <AlertDialogAction onClick={onUnenroll}>Cancelar inscrição</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
     </div>
@@ -95,6 +114,7 @@ function AvailableCard({
   maxStudents,
   onEnroll,
   isLoading,
+  bloqueio,
 }: {
   elective: { id: number; name: string; teacherName: string; description?: string | null };
   isFull: boolean;
@@ -102,6 +122,7 @@ function AvailableCard({
   maxStudents: number;
   onEnroll: () => void;
   isLoading: boolean;
+  bloqueio: string | null;
 }) {
   return (
     <div className={`rounded-xl border p-4 bg-white shadow-sm animate-slide-up ${isFull ? "opacity-60" : ""}`}>
@@ -133,6 +154,10 @@ function AvailableCard({
         {isFull ? (
           <Button variant="outline" size="sm" className="w-full" disabled>
             Vagas esgotadas
+          </Button>
+        ) : bloqueio ? (
+          <Button variant="outline" size="sm" className="w-full" disabled>
+            {bloqueio}
           </Button>
         ) : (
           <Button
@@ -172,25 +197,28 @@ function ClosedPeriodBanner({ period }: { period?: { startDate: string | Date; e
 export default function Dashboard() {
   const [, navigate] = useLocation();
   const { student, isLoading: authLoading } = useStudentAuth();
-  const logoutMutation = trpc.studentAuth.logout.useMutation({
-    onSuccess: () => navigate("/login"),
-  });
-  const { vacancies = [] } = useVacancies();
   const utils = trpc.useUtils();
+  const logoutMutation = trpc.studentAuth.logout.useMutation({
+    onSuccess: async () => {
+      // Computador compartilhado: nada do aluno anterior fica em memória
+      await utils.invalidate();
+      utils.studentAuth.me.setData(undefined, null);
+      navigate("/login");
+    },
+  });
+  const { vacancies, connected } = useVacancies();
 
   useEffect(() => {
     if (!authLoading && !student) navigate("/login");
   }, [authLoading, student, navigate]);
 
-  const year = (student as any)?.classroom?.year ?? 1;
-  const limit = ELECTIVE_LIMITS[year] ?? 1;
-  const classroomName = (student as any)?.classroom?.name ?? "";
-  const classroomColorHex = (student as any)?.classroom?.colorHex ?? "#2980B9";
+  const year = student?.classroom?.year ?? 1;
+  const classroomName = student?.classroom?.name ?? "";
+  const classroomColorHex = student?.classroom?.colorHex ?? "#2980B9";
 
-  const { data: electives = [], isLoading: electivesLoading } = trpc.electives.listByYear.useQuery(
-    { year },
-    { enabled: !!student }
-  );
+  const { data: electives = [], isLoading: electivesLoading } = trpc.electives.available.useQuery(undefined, {
+    enabled: !!student,
+  });
 
   const { data: myEnrollment } = trpc.electives.myEnrollment.useQuery(undefined, { enabled: !!student });
   const { data: enrollmentPeriod } = trpc.electives.enrollmentPeriod.useQuery(undefined, { enabled: !!student });
@@ -219,12 +247,13 @@ export default function Dashboard() {
   const enrolledElective = electives.find((e) => e.id === enrolledElectiveId) ?? null;
   const otherElectives = electives.filter((e) => e.id !== enrolledElectiveId);
 
-  function getVacancyData(electiveId: number, maxStudents: number) {
-    const fromWs = (vacancies as any[])?.[electiveId] ?? null;
+  // Até o WebSocket responder, vale a contagem que veio com a lista
+  function getVacancyData(elective: (typeof electives)[number]) {
+    const aoVivo = vacancies[elective.id];
     return {
-      enrolled: fromWs?.enrolledCount ?? 0,
-      max: maxStudents,
-      isFull: fromWs?.isFull ?? false,
+      enrolled: aoVivo?.enrolledCount ?? elective.enrolledCount,
+      max: aoVivo?.maxStudents ?? elective.maxStudents,
+      isFull: aoVivo?.isFull ?? elective.isFull,
     };
   }
 
@@ -255,6 +284,7 @@ export default function Dashboard() {
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Sair"
             className="text-white hover:bg-white/10 hover:text-white gap-1.5 h-8"
             onClick={() => logoutMutation.mutate()}
           >
@@ -276,7 +306,7 @@ export default function Dashboard() {
           </div>
           <div>
             <p className="font-bold text-foreground leading-tight">
-              {(student as any)?.name?.split(" ")[0]}
+              {student?.name?.split(" ")[0]}
             </p>
             <p className="text-xs text-muted-foreground">{classroomName} · {year}° ano</p>
           </div>
@@ -284,7 +314,17 @@ export default function Dashboard() {
 
         {/* Banner de período fechado */}
         {isEnrollmentOpen === false && (
-          <ClosedPeriodBanner period={enrollmentPeriod as any} />
+          <ClosedPeriodBanner period={enrollmentPeriod} />
+        )}
+
+        {isEnrollmentOpen && enrollmentPeriod && (
+          <p className="mb-6 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+            <Clock aria-hidden="true" className="w-4 h-4 text-primary flex-shrink-0" />
+            <span>
+              Inscrições abertas até{" "}
+              <strong>{format(new Date(enrollmentPeriod.endDate), "dd/MM 'às' HH:mm", { locale: ptBR })}</strong>.
+            </span>
+          </p>
         )}
 
         {/* Eletiva inscrita — em destaque */}
@@ -292,9 +332,9 @@ export default function Dashboard() {
           <div className="mb-6">
             <EnrolledCard
               elective={enrolledElective}
-              enrolledCount={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).enrolled}
-              maxStudents={getVacancyData(enrolledElective.id, enrolledElective.maxStudents).max}
-              onUnenroll={() => unenrollMutation.mutate(undefined as any)}
+              enrolledCount={getVacancyData(enrolledElective).enrolled}
+              maxStudents={getVacancyData(enrolledElective).max}
+              onUnenroll={() => unenrollMutation.mutate({ electiveId: enrolledElective.id })}
               isLoading={isActionLoading}
               periodOpen={!!isEnrollmentOpen}
             />
@@ -306,7 +346,7 @@ export default function Dashboard() {
           <div>
             {enrolledElective ? (
               <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">
-                Outras eletivas disponíveis
+                Outras eletivas
               </p>
             ) : (
               <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">
@@ -314,9 +354,13 @@ export default function Dashboard() {
               </p>
             )}
 
+            <p role="status" className="text-xs text-muted-foreground mb-3 flex items-center gap-2">
+              {connected ? <><span aria-hidden="true" className="live-dot" />Vagas ao vivo</> : "Reconectando às vagas ao vivo..."}
+            </p>
+
             <div className="space-y-3">
               {otherElectives.map((e) => {
-                const v = getVacancyData(e.id, e.maxStudents);
+                const v = getVacancyData(e);
                 return (
                   <AvailableCard
                     key={e.id}
@@ -326,6 +370,7 @@ export default function Dashboard() {
                     maxStudents={v.max}
                     onEnroll={() => enrollMutation.mutate({ electiveId: e.id })}
                     isLoading={isActionLoading}
+                    bloqueio={!isEnrollmentOpen ? "Inscrições fechadas" : enrolledElective ? "Você já tem uma eletiva" : null}
                   />
                 );
               })}
@@ -337,7 +382,7 @@ export default function Dashboard() {
         {!electivesLoading && electives.length === 0 && (
           <div className="text-center py-12">
             <BookOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-            <p className="text-muted-foreground">Nenhuma eletiva disponível para o seu ano.</p>
+            <p className="text-muted-foreground">Nenhuma eletiva disponível para a sua turma.</p>
           </div>
         )}
 

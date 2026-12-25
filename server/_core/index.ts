@@ -32,19 +32,21 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+async function getVacancies() {
+  const [electiveList, counts] = await Promise.all([getAllElectives(), getAllEnrollmentCounts()]);
+  return electiveList.map((e) => ({
+    id: e.id,
+    enrolledCount: counts[e.id] ?? 0,
+    maxStudents: e.maxStudents,
+    isFull: (counts[e.id] ?? 0) >= e.maxStudents,
+  }));
+}
+
 // Broadcast current vacancy counts to all connected clients
 export async function broadcastVacancies() {
   if (!io) return;
   try {
-    const electiveList = await getAllElectives();
-    const counts = await getAllEnrollmentCounts();
-    const payload = electiveList.map((e) => ({
-      id: e.id,
-      enrolledCount: counts[e.id] ?? 0,
-      maxStudents: e.maxStudents,
-      isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-    }));
-    io.emit("vacancies_update", payload);
+    io.emit("vacancies_update", await getVacancies());
   } catch (err) {
     console.error("[WebSocket] Failed to broadcast vacancies:", err);
   }
@@ -52,18 +54,14 @@ export async function broadcastVacancies() {
 
 async function startServer() {
   const app = express();
+  app.disable("x-powered-by");
   const server = createServer(app);
 
-  // Configure body parser with larger size limit for file uploads
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  // O sistema recebe somente formulários pequenos
+  app.use(express.json({ limit: "1mb" }));
 
   // Socket.IO setup
   io = new SocketIOServer(server, {
-    cors: {
-      origin: "*",
-      methods: ["GET", "POST"],
-    },
     path: "/socket.io",
   });
 
@@ -72,15 +70,7 @@ async function startServer() {
 
     // Send current vacancies on connect
     try {
-      const electiveList = await getAllElectives();
-      const counts = await getAllEnrollmentCounts();
-      const payload = electiveList.map((e) => ({
-        id: e.id,
-        enrolledCount: counts[e.id] ?? 0,
-        maxStudents: e.maxStudents,
-        isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-      }));
-      socket.emit("vacancies_update", payload);
+      socket.emit("vacancies_update", await getVacancies());
     } catch (err) {
       console.error("[WebSocket] Error sending initial vacancies:", err);
     }
@@ -119,6 +109,14 @@ async function startServer() {
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+
+  // Ao atualizar a versão, termina os pedidos em andamento antes de sair
+  const encerrar = () => {
+    io.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.once("SIGTERM", encerrar);
+  process.once("SIGINT", encerrar);
 }
 
 startServer().catch(console.error);

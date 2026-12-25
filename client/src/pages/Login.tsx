@@ -1,7 +1,6 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -52,7 +51,7 @@ function GovBar() {
             className="h-6 w-auto object-contain rounded shadow-sm"
             onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
           />
-          <span className="text-white/50 text-[10px] hidden md:block">PE</span>
+          <span className="text-white/80 text-[10px] hidden md:block">PE</span>
         </div>
       </div>
     </div>
@@ -70,8 +69,12 @@ export default function Login() {
   const mesRef = useRef<HTMLInputElement>(null);
   const anoRef = useRef<HTMLInputElement>(null);
 
+  const utils = trpc.useUtils();
   const loginMutation = trpc.studentAuth.login.useMutation({
-    onSuccess: () => navigate("/dashboard"),
+    onSuccess: async ({ isAdmin }) => {
+      await utils.invalidate();
+      navigate(isAdmin ? "/admin" : "/dashboard");
+    },
     onError: (err) => setError(err.message),
   });
 
@@ -87,14 +90,16 @@ export default function Login() {
   }
   function handleAno(v: string) { setAno(v.replace(/\D/g, "").slice(0, 4)); }
 
-  function handleSubmit() {
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     setError("");
     if (!matricula.trim()) { setError("Informe sua matrícula."); return; }
     if (dia.length < 2 || mes.length < 2 || ano.length < 4) {
       setError("Informe a data de nascimento completa."); return;
     }
     const dateStr = `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
-    if (isNaN(new Date(dateStr).getTime())) { setError("Data de nascimento inválida."); return; }
+    const data = new Date(`${dateStr}T00:00:00Z`);
+    if (isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== dateStr) { setError("Data de nascimento inválida."); return; }
     loginMutation.mutate({ matricula: matricula.trim().toUpperCase(), birthDate: dateStr });
   }
 
@@ -119,7 +124,7 @@ export default function Login() {
               <h1 className="text-white font-black text-xl tracking-tight leading-none">
                 ELETIVA GIL
               </h1>
-              <p className="text-white/55 text-[11px] tracking-wide mt-0.5">
+              <p className="text-white/80 text-[11px] tracking-wide mt-0.5">
                 ETE GIL RODRIGUES · Sistema de Inscrições
               </p>
             </div>
@@ -133,7 +138,7 @@ export default function Login() {
                 style={{ background: c === PE.blue ? "white" : c }}
               />
             ))}
-            <span className="ml-2 text-white/50 text-xs">Secretaria de Educação</span>
+            <span className="ml-2 text-white/80 text-xs">Secretaria de Educação</span>
           </div>
         </div>
       </header>
@@ -143,7 +148,7 @@ export default function Login() {
         <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-10 items-start">
 
           {/* ── Lado esquerdo: informações ── */}
-          <div className="space-y-6 pt-2">
+          <div className="space-y-6 pt-2 order-2 lg:order-1">
             {/* Badge ano */}
             <div className="inline-flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-full shadow-md"
               style={{ background: PE.blue }}>
@@ -156,7 +161,7 @@ export default function Login() {
                 Inscreva-se na<br />
                 <span style={{ color: PE.blue }}>sua eletiva</span>
               </h2>
-              <p className="text-gray-500 mt-3 text-sm leading-relaxed max-w-sm">
+              <p className="text-gray-600 mt-3 text-sm leading-relaxed max-w-sm">
                 Acesse com sua matrícula e data de nascimento para ver e se inscrever na eletiva do seu ano.
               </p>
             </div>
@@ -164,7 +169,7 @@ export default function Login() {
             {/* Cards de info */}
             <div className="grid grid-cols-2 gap-3">
               {[
-                { icon: Users, value: "45", label: "vagas por eletiva" },
+                { icon: Users, value: "Ao vivo", label: "vagas atualizadas na hora" },
                 { icon: BookOpen, value: "1", label: "eletiva por aluno" },
               ].map(({ icon: Icon, value, label }) => (
                 <div key={label} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
@@ -172,8 +177,8 @@ export default function Login() {
                     style={{ background: PE.blue + "15" }}>
                     <Icon className="w-4 h-4" style={{ color: PE.blue }} />
                   </div>
-                  <p className="text-3xl font-black" style={{ color: PE.blue }}>{value}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{label}</p>
+                  <p className="text-2xl font-black" style={{ color: PE.blue }}>{value}</p>
+                  <p className="text-xs text-gray-600 mt-0.5">{label}</p>
                 </div>
               ))}
             </div>
@@ -182,7 +187,7 @@ export default function Login() {
             <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-4">
               <span className="text-lg leading-none mt-0.5">ℹ️</span>
               <p className="text-sm text-amber-800">
-                <span className="font-semibold">Turmas 1° A DS E 1° B DS</span> não podem se inscrever em eletivas.
+                <span className="font-semibold">Turmas 1° A DS e 1° B DS</span> não podem se inscrever em eletivas.
               </p>
             </div>
 
@@ -194,14 +199,14 @@ export default function Login() {
               <img src="/images/bandeira.png" alt="Bandeira PE" className="h-9 w-auto object-contain rounded"
                 onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
               <div>
-                <p className="text-xs text-gray-400">Sistema oficial da</p>
+                <p className="text-xs text-gray-600">Sistema oficial da</p>
                 <p className="text-sm font-bold" style={{ color: PE.blue }}>ETE GIL RODRIGUES</p>
               </div>
             </div>
           </div>
 
           {/* ── Lado direito: formulário ── */}
-          <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden order-1 lg:order-2">
 
             {/* Header do card */}
             <div style={{ background: PE.blue }} className="px-7 pt-6 pb-5">
@@ -211,7 +216,7 @@ export default function Login() {
                 </div>
                 <div>
                   <h3 className="text-white font-bold text-lg leading-tight">Acesso do Aluno</h3>
-                  <p className="text-white/60 text-xs mt-0.5">Entre com seus dados escolares</p>
+                  <p className="text-white/80 text-xs mt-0.5">Entre com seus dados escolares</p>
                 </div>
               </div>
             </div>
@@ -220,11 +225,12 @@ export default function Login() {
             <PEStripe h="3px" />
 
             {/* Campos */}
-            <div className="px-7 py-6 space-y-5">
+            <form onSubmit={handleSubmit} className="px-7 py-6 space-y-5">
               {/* Matrícula */}
               <div className="space-y-1.5">
-                <Label className="text-sm font-semibold text-gray-700">Matrícula</Label>
+                <Label htmlFor="matricula" className="text-sm font-semibold text-gray-700">Matrícula</Label>
                 <Input
+                  id="matricula"
                   type="text" inputMode="text" placeholder="Ex: 3868334"
                   value={matricula} onChange={(e) => setMatricula(e.target.value.toUpperCase())}
                   className="h-12 font-mono tracking-widest text-center text-base rounded-xl border-gray-200 focus:border-[#003087]"
@@ -233,8 +239,8 @@ export default function Login() {
               </div>
 
               {/* Data de Nascimento */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-gray-700">Data de Nascimento</Label>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold text-gray-700">Data de Nascimento</legend>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { placeholder: "DD", label: "Dia", value: dia, onChange: handleDia, ref: undefined },
@@ -242,21 +248,21 @@ export default function Login() {
                     { placeholder: "AAAA", label: "Ano", value: ano, onChange: handleAno, ref: anoRef },
                   ].map(({ placeholder, label, value, onChange, ref }) => (
                     <div key={label} className="space-y-1">
-                      <p className="text-xs text-gray-400 text-center">{label}</p>
+                      <Label htmlFor={`nascimento-${label}`} className="block text-xs font-normal text-gray-600 text-center">{label}</Label>
                       <Input
-                        ref={ref as any}
+                        id={`nascimento-${label}`}
+                        ref={ref}
                         type="text" inputMode="numeric" placeholder={placeholder}
                         maxLength={placeholder === "AAAA" ? 4 : 2}
                         value={value}
                         onChange={(e) => onChange(e.target.value)}
                         className="h-12 text-center font-mono text-base tracking-widest rounded-xl border-gray-200 focus:border-[#003087]"
                         disabled={loginMutation.isPending}
-                        onKeyDown={placeholder === "AAAA" ? (e) => e.key === "Enter" && handleSubmit() : undefined}
                       />
                     </div>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Erro */}
               {error && (
@@ -268,7 +274,7 @@ export default function Login() {
 
               {/* Botão */}
               <button
-                onClick={handleSubmit}
+                type="submit"
                 disabled={loginMutation.isPending}
                 className="w-full h-13 py-3.5 rounded-xl font-bold text-base text-white transition-all duration-200 disabled:opacity-60 flex items-center justify-center gap-2"
                 style={{ background: PE.blue, boxShadow: `0 4px 16px ${PE.blue}40` }}
@@ -281,13 +287,13 @@ export default function Login() {
               </button>
 
               {/* Link admin */}
-              <p className="text-xs text-center text-gray-400 pt-1">
+              <p className="text-xs text-center text-gray-600 pt-1">
                 Acesso administrativo?{" "}
                 <a href="/admin" className="font-semibold hover:underline" style={{ color: PE.blue }}>
                   Painel Admin
                 </a>
               </p>
-            </div>
+            </form>
           </div>
 
         </div>
@@ -309,7 +315,7 @@ export default function Login() {
             <p className="text-white font-semibold text-xs tracking-wide">
               ETE ADVOGADO JOSÉ DAVID GIL RODRIGUES
             </p>
-            <p className="text-white/50 text-[11px] mt-0.5">
+            <p className="text-white/80 text-[11px] mt-0.5">
               Governo do Estado de Pernambuco — Secretaria de Educação
             </p>
           </div>

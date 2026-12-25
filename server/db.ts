@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser,
@@ -12,7 +12,6 @@ import {
   type Elective,
   type Enrollment,
   type InsertElective,
-  type InsertStudent,
   type Student,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -89,16 +88,27 @@ export async function getStudentById(id: number): Promise<Student | undefined> {
   return result[0] ?? undefined;
 }
 
-export async function getAllStudents(): Promise<Student[]> {
+/** Lista os alunos com a turma e a eletiva escolhida, sem a data de nascimento. */
+export async function getStudentsWithEnrollment() {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(students);
-}
-
-export async function createStudent(data: InsertStudent): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  await db.insert(students).values(data);
+  return db
+    .select({
+      id: students.id,
+      name: students.name,
+      matricula: students.matricula,
+      classroomName: classrooms.name,
+      year: classrooms.year,
+      track: classrooms.track,
+      section: classrooms.section,
+      electiveId: electives.id,
+      electiveName: electives.name,
+    })
+    .from(students)
+    .innerJoin(classrooms, eq(students.classroomId, classrooms.id))
+    .leftJoin(enrollments, eq(enrollments.studentId, students.id))
+    .leftJoin(electives, eq(enrollments.electiveId, electives.id))
+    .orderBy(classrooms.year, classrooms.track, classrooms.section, students.name);
 }
 
 // ─── Classrooms ──────────────────────────────────────────────────────────────
@@ -122,13 +132,24 @@ export async function getAllElectives(): Promise<Elective[]> {
   return db.select().from(electives).where(eq(electives.isActive, true));
 }
 
-export async function getElectivesByYear(year: number): Promise<Elective[]> {
+/** Inclui as eletivas desativadas, para a administração poder reativá-las. */
+export async function getElectivesForAdmin(): Promise<Elective[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(electives);
+}
+
+export async function getElectivesByYear(year: number, track?: Elective["track"]): Promise<Elective[]> {
   const db = await getDb();
   if (!db) return [];
   return db
     .select()
     .from(electives)
-    .where(and(eq(electives.year, year), eq(electives.isActive, true)));
+    .where(and(
+      eq(electives.year, year),
+      eq(electives.isActive, true),
+      track ? eq(electives.track, track) : undefined
+    ));
 }
 
 export async function getElectiveById(id: number): Promise<Elective | undefined> {
@@ -141,10 +162,22 @@ export async function getElectiveById(id: number): Promise<Elective | undefined>
 export async function updateElective(
   id: number,
   data: Partial<Pick<Elective, "name" | "teacherName" | "description" | "maxStudents" | "isActive">>
-): Promise<void> {
+) {
   const db = await getDb();
-  if (!db) return;
-  await db.update(electives).set(data).where(eq(electives.id, id));
+  if (!db) throw new Error("Banco indisponível");
+  return db.transaction(async tx => {
+    const [atual] = await tx.select().from(electives).where(eq(electives.id, id)).for("update");
+    if (!atual) return { status: "ausente" } as const;
+    if (data.maxStudents !== undefined) {
+      const [row] = await tx.select({ total: sql<number>`count(*)` }).from(enrollments)
+        .where(eq(enrollments.electiveId, id));
+      if (Number(row.total) > data.maxStudents) {
+        return { status: "lotada", inscritos: Number(row.total) } as const;
+      }
+    }
+    await tx.update(electives).set(data).where(eq(electives.id, id));
+    return { status: "salva" } as const;
+  });
 }
 
 export async function createElective(data: InsertElective): Promise<void> {
@@ -174,17 +207,6 @@ export async function countEnrollmentsByElective(electiveId: number): Promise<nu
     .from(enrollments)
     .where(eq(enrollments.electiveId, electiveId));
   return Number(result[0]?.count ?? 0);
-}
-
-export async function getEnrollmentCountsForYear(year: number): Promise<Record<number, number>> {
-  const db = await getDb();
-  if (!db) return {};
-  const yearElectives = await getElectivesByYear(year);
-  const counts: Record<number, number> = {};
-  for (const e of yearElectives) {
-    counts[e.id] = await countEnrollmentsByElective(e.id);
-  }
-  return counts;
 }
 
 export async function getAllEnrollmentCounts(): Promise<Record<number, number>> {
@@ -218,8 +240,9 @@ export async function enrollStudent(studentId: number, electiveId: number) {
       .from(enrollments).where(eq(enrollments.electiveId, electiveId));
     if (Number(row.total) >= elective.maxStudents) return "full" as const;
 
-    await tx.insert(enrollments).values({ studentId, electiveId });
-    return "enrolled" as const;
+    // O índice único do aluno decide quando dois cliques chegam juntos
+    const [resultado] = await tx.insert(enrollments).ignore().values({ studentId, electiveId });
+    return resultado.affectedRows === 1 ? ("enrolled" as const) : ("already_enrolled" as const);
   });
 }
 
@@ -291,6 +314,7 @@ export async function getFullEnrollmentReport() {
 export async function createStudentSession(studentId: number, token: string, expiresAt: Date) {
   const db = await getDb();
   if (!db) return;
+  await db.delete(studentSessions).where(lt(studentSessions.expiresAt, new Date()));
   await db.insert(studentSessions).values({ studentId, token, expiresAt });
 }
 

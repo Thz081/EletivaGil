@@ -2,102 +2,45 @@
 
 import { COOKIE_NAME } from "@shared/const";
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { classrooms, electives, enrollments, students } from "../drizzle/schema";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, getSessionStudent, getStudentToken, isAdmin, STUDENT_COOKIE, studentProcedure } from "./session";
 import {
   createStudentSession,
   deleteStudentSession,
   enrollStudent,
   getAllClassrooms,
-  getAllElectives,
   getAllEnrollmentCounts,
-  getAllStudents,
   getClassroomById,
-  getDb,
   getElectiveById,
   getElectivesByYear,
-  getEnrollmentCountsForYear,
-  getEnrollmentsByElective,
+  getElectivesForAdmin,
   getEnrollmentsByStudent,
   getEnrollmentsWithStudentsByElective,
   getFullEnrollmentReport,
   getStudentByMatricula,
-  getStudentById,
-  getStudentSessionByToken,
+  getStudentsWithEnrollment,
   isStudentEnrolled,
   unenrollStudent,
   updateElective,
-  upsertUser,
 } from "./db";
 import {
   getEnrollmentPeriodByYear,
   isEnrollmentPeriodActive,
   getStudentEnrollment,
   getAllEnrollmentPeriods,
-  createEnrollmentPeriod,
-  updateEnrollmentPeriod,
+  salvarPeriodo,
+  logAuditAction,
 } from "./db-extended";
+import { broadcast } from "./vacancies";
 import { adminExtendedRouter } from "./routers-extended";
+import { limparFalhas, minutosDeEspera, registrarFalha } from "./login-limit";
 
-// Lazy import to avoid circular dependency at module load time
-async function broadcast() {
-  try {
-    const { broadcastVacancies } = await import("./_core/index");
-    await broadcastVacancies();
-  } catch (_) {}
-}
-
-// ─── Elective limits per year (UPDATED: Each student can only have 1 elective) ──
-const ELECTIVE_LIMITS: Record<number, number> = { 1: 1, 2: 1, 3: 1 };
-
-// ─── Student Auth Context ─────────────────────────────────────────────────────
-// We store student session in a separate cookie: "student_session"
-const STUDENT_COOKIE = "student_session";
-
-function getStudentFromCookies(req: any): string | undefined {
-  const raw = req.headers?.cookie ?? "";
-  const parts = raw.split(";").map((s: string) => s.trim());
-  for (const part of parts) {
-    const [key, ...rest] = part.split("=");
-    if (key?.trim() === STUDENT_COOKIE) return rest.join("=").trim();
-  }
-  return undefined;
-}
-
-// ─── Student-protected procedure ─────────────────────────────────────────────
-const studentProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  const token = getStudentFromCookies(ctx.req);
-  if (!token) throw new TRPCError({ code: "UNAUTHORIZED", message: "Não autenticado" });
-
-  const session = await getStudentSessionByToken(token);
-  if (!session || new Date() > session.expiresAt) {
-    throw new TRPCError({ code: "UNAUTHORIZED", message: "Sessão expirada" });
-  }
-
-  const student = await getStudentById(session.studentId);
-  if (!student) throw new TRPCError({ code: "UNAUTHORIZED", message: "Aluno não encontrado" });
-
-  return next({ ctx: { ...ctx, student } });
-});
-
-const adminProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  if (ctx.user?.role === "admin") return next();
-
-  const token = getStudentFromCookies(ctx.req);
-  if (token) {
-    const session = await getStudentSessionByToken(token);
-    if (session && session.expiresAt > new Date()) {
-      const student = await getStudentById(session.studentId);
-      if (student?.isAdmin) return next();
-    }
-  }
-  throw new TRPCError({ code: "FORBIDDEN", message: "Acesso restrito a administradores" });
-});
+// A mesma resposta nos dois casos não revela quais matrículas existem
+const DADOS_INCORRETOS = "Matrícula ou data de nascimento incorreta";
 
 // ─── App Router ───────────────────────────────────────────────────────────────
 export const appRouter = router({
@@ -118,23 +61,24 @@ export const appRouter = router({
     login: publicProcedure
       .input(
         z.object({
-          matricula: z.string().min(1),
+          matricula: z.string().min(1).max(20),
           birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato: AAAA-MM-DD"),
         })
       )
       .mutation(async ({ input, ctx }) => {
-        const student = await getStudentByMatricula(input.matricula.trim().toUpperCase());
-        if (!student) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Matrícula não encontrada" });
+        const matricula = input.matricula.trim().toUpperCase();
+        const espera = minutosDeEspera(matricula);
+        if (espera > 0) {
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: `Muitas tentativas. Aguarde ${espera} min e tente de novo.`,
+          });
         }
 
-        // Check if student is from 1A ADM or 1B ADM (blocked from login)
-        const classroom = await getClassroomById(student.classroomId);
-        if (classroom && classroom.year === 1 && classroom.track === "DS") {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: "Sua turma não pode se inscrever em eletivas",
-          });
+        const student = await getStudentByMatricula(matricula);
+        if (!student) {
+          registrarFalha(matricula);
+          throw new TRPCError({ code: "UNAUTHORIZED", message: DADOS_INCORRETOS });
         }
 
         // Compare birth date — MySQL DATE columns come back as Date objects at midnight UTC
@@ -159,7 +103,19 @@ export const appRouter = router({
         }
 
         if (storedDate !== input.birthDate) {
-          throw new TRPCError({ code: "UNAUTHORIZED", message: "Data de nascimento incorreta" });
+          registrarFalha(matricula);
+          throw new TRPCError({ code: "UNAUTHORIZED", message: DADOS_INCORRETOS });
+        }
+
+        limparFalhas(matricula);
+
+        // As turmas do 1º ano de DS não participam das eletivas
+        const classroom = await getClassroomById(student.classroomId);
+        if (classroom?.year === 1 && classroom.track === "DS" && !student.isAdmin) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Sua turma não pode se inscrever em eletivas",
+          });
         }
 
         const token = nanoid(48);
@@ -171,58 +127,39 @@ export const appRouter = router({
         ctx.res.cookie(STUDENT_COOKIE, token, {
           httpOnly: true,
           secure: isSecure,
-          sameSite: isSecure ? "none" : "lax",
+          sameSite: "lax",
           path: "/",
           maxAge: 8 * 60 * 60 * 1000,
         });
 
         const classroomData = await getClassroomById(student.classroomId);
-        return { success: true, student: { ...student, classroom: classroomData } };
+        return { success: true, isAdmin: student.isAdmin, classroom: classroomData };
       }),
 
     logout: publicProcedure.mutation(async ({ ctx }) => {
-      const token = getStudentFromCookies(ctx.req);
+      const token = getStudentToken(ctx.req);
       if (token) await deleteStudentSession(token);
       ctx.res.clearCookie(STUDENT_COOKIE, { path: "/" });
       return { success: true };
     }),
 
     me: publicProcedure.query(async ({ ctx }) => {
-      const token = getStudentFromCookies(ctx.req);
-      if (!token) return null;
-
-      const session = await getStudentSessionByToken(token);
-      if (!session || new Date() > session.expiresAt) return null;
-
-      const student = await getStudentById(session.studentId);
+      const student = await getSessionStudent(ctx.req);
       if (!student) return null;
 
       const classroomData = await getClassroomById(student.classroomId);
-      return { ...student, classroom: classroomData };
+      const { id, name, matricula, isAdmin } = student;
+      return { id, name, matricula, isAdmin, classroom: classroomData };
     }),
-  }),
-
-  // ─── Classrooms ───────────────────────────────────────────────────────────
-  classrooms: router({
-    list: publicProcedure.query(getAllClassrooms),
   }),
 
   // ─── Electives ────────────────────────────────────────────────────────────
   electives: router({
-    listByYear: publicProcedure
-      .input(z.object({ year: z.number().int().min(1).max(3) }))
-      .query(async ({ input }) => {
-        const electiveList = await getElectivesByYear(input.year);
-        const counts = await getEnrollmentCountsForYear(input.year);
-        return electiveList.map((e) => ({
-          ...e,
-          enrolledCount: counts[e.id] ?? 0,
-          isFull: (counts[e.id] ?? 0) >= e.maxStudents,
-        }));
-      }),
-
-    listAll: publicProcedure.query(async () => {
-      const electiveList = await getAllElectives();
+    // Eletivas que o aluno pode escolher, conforme o ano e o curso da turma
+    available: studentProcedure.query(async ({ ctx }) => {
+      const classroom = await getClassroomById(ctx.student.classroomId);
+      if (!classroom) return [];
+      const electiveList = await getElectivesByYear(classroom.year, classroom.track);
       const counts = await getAllEnrollmentCounts();
       return electiveList.map((e) => ({
         ...e,
@@ -232,14 +169,14 @@ export const appRouter = router({
     }),
 
     myEnrollment: studentProcedure.query(async ({ ctx }) => {
-      const student = (ctx as any).student;
+      const { student } = ctx;
       const enrollment = await getStudentEnrollment(student.id);
       return enrollment ?? null;
     }),
 
     // Get enrollment period for the student's year
     enrollmentPeriod: studentProcedure.query(async ({ ctx }) => {
-      const student = (ctx as any).student;
+      const { student } = ctx;
       const classroom = await getClassroomById(student.classroomId);
       if (!classroom) return null;
       return getEnrollmentPeriodByYear(classroom.year);
@@ -247,7 +184,7 @@ export const appRouter = router({
 
     // Check if enrollment period is active
     isEnrollmentOpen: studentProcedure.query(async ({ ctx }) => {
-      const student = (ctx as any).student;
+      const { student } = ctx;
       const classroom = await getClassroomById(student.classroomId);
       if (!classroom) return false;
       return isEnrollmentPeriodActive(classroom.year);
@@ -259,7 +196,7 @@ export const appRouter = router({
     enroll: studentProcedure
       .input(z.object({ electiveId: z.number().int() }))
       .mutation(async ({ input, ctx }) => {
-        const student = (ctx as any).student;
+        const { student } = ctx;
         const classroom = await getClassroomById(student.classroomId);
         if (!classroom) throw new TRPCError({ code: "NOT_FOUND", message: "Turma não encontrada" });
 
@@ -312,6 +249,9 @@ export const appRouter = router({
         if (result === "unavailable") {
           throw new TRPCError({ code: "NOT_FOUND", message: "Eletiva indisponível" });
         }
+        if (result === "already_enrolled") {
+          throw new TRPCError({ code: "CONFLICT", message: "Você já está inscrito em uma eletiva" });
+        }
         if (result === "full") {
           throw new TRPCError({
             code: "CONFLICT",
@@ -326,10 +266,17 @@ export const appRouter = router({
     unenroll: studentProcedure
       .input(z.object({ electiveId: z.number().int() }))
       .mutation(async ({ input, ctx }) => {
-        const student = (ctx as any).student;
+        const { student } = ctx;
         const enrolled = await isStudentEnrolled(student.id, input.electiveId);
         if (!enrolled) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Você não está inscrito nesta eletiva" });
+        }
+        const classroom = await getClassroomById(student.classroomId);
+        if (!classroom || !(await isEnrollmentPeriodActive(classroom.year))) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "O período de inscrição terminou. Procure a coordenação para mudar sua eletiva.",
+          });
         }
         await unenrollStudent(student.id, input.electiveId);
         await broadcast();
@@ -339,8 +286,11 @@ export const appRouter = router({
 
   // ─── Admin ────────────────────────────────────────────────────────────────
   admin: router({
+    // O painel consulta o servidor em vez de guardar uma senha no navegador
+    access: publicProcedure.query(({ ctx }) => isAdmin(ctx)),
+
     listElectives: adminProcedure.query(async () => {
-      const electiveList = await getAllElectives();
+      const electiveList = await getElectivesForAdmin();
       const counts = await getAllEnrollmentCounts();
       return electiveList.map((e) => ({
         ...e,
@@ -374,19 +324,22 @@ export const appRouter = router({
           isActive: z.boolean().optional(),
         })
       )
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
         const { id, ...data } = input;
-        await updateElective(id, data);
+        const resultado = await updateElective(id, data);
+        if (resultado.status === "ausente") throw new TRPCError({ code: "NOT_FOUND", message: "Eletiva não encontrada" });
+        if (resultado.status === "lotada") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `Já há ${resultado.inscritos} inscritos. O limite não pode ficar abaixo disso.`,
+          });
+        }
+        await logAuditAction("update_elective", ctx.admin, id, "elective", data);
+        await broadcast();
         return { success: true };
       }),
 
-    listAllStudents: adminProcedure.query(async () => {
-      const allStudents = await getAllStudents();
-      const allClassrooms = await getAllClassrooms();
-      const classroomMap: Record<number, (typeof allClassrooms)[0]> = {};
-      for (const c of allClassrooms) classroomMap[c.id] = c;
-      return allStudents.map((s) => ({ ...s, classroom: classroomMap[s.classroomId] }));
-    }),
+    listStudents: adminProcedure.query(getStudentsWithEnrollment),
 
     fullReport: adminProcedure.query(getFullEnrollmentReport),
 
@@ -399,17 +352,13 @@ export const appRouter = router({
       .input(
         z.object({
           year: z.number().int().min(1).max(3),
-          startDate: z.string(),
-          endDate: z.string(),
-        })
+          startDate: z.coerce.date(),
+          endDate: z.coerce.date(),
+        }).refine((p) => p.startDate < p.endDate, "O início deve ser antes do fim")
       )
-      .mutation(async ({ input }) => {
-        await createEnrollmentPeriod({
-          year: input.year,
-          startDate: new Date(input.startDate),
-          endDate: new Date(input.endDate),
-          isActive: true,
-        });
+      .mutation(async ({ input, ctx }) => {
+        validarPeriodo(await salvarPeriodo({ novo: { ...input, isActive: true } }));
+        await logAuditAction("create_period", ctx.admin, undefined, "enrollment_period", input);
         return { success: true };
       }),
 
@@ -417,26 +366,29 @@ export const appRouter = router({
       .input(
         z.object({
           id: z.number().int(),
-          startDate: z.string().optional(),
-          endDate: z.string().optional(),
+          startDate: z.coerce.date().optional(),
+          endDate: z.coerce.date().optional(),
           isActive: z.boolean().optional(),
         })
       )
-      .mutation(async ({ input }) => {
-        const { id, startDate, endDate, isActive } = input;
-        await updateEnrollmentPeriod(id, {
-          ...(startDate ? { startDate: new Date(startDate) } : {}),
-          ...(endDate ? { endDate: new Date(endDate) } : {}),
-          ...(isActive !== undefined ? { isActive } : {}),
-        });
+      .mutation(async ({ input, ctx }) => {
+        const { id, ...data } = input;
+        validarPeriodo(await salvarPeriodo({ id, dados: data }));
+        await logAuditAction("update_period", ctx.admin, id, "enrollment_period", data);
         return { success: true };
       }),
   }),
 
-  // ─── Extended Admin Router (Manus admin only) ──────────────────────────────
+  // ─── Gestão de eletivas e alunos ───────────────────────────────────────────
   adminExtended: adminExtendedRouter,
 });
 
 export type AppRouter = typeof appRouter;
 
 
+
+function validarPeriodo(resultado: Awaited<ReturnType<typeof salvarPeriodo>>) {
+  if (resultado === "ausente") throw new TRPCError({ code: "NOT_FOUND", message: "Período não encontrado" });
+  if (resultado === "invalido") throw new TRPCError({ code: "BAD_REQUEST", message: "O início deve ser antes do fim" });
+  if (resultado === "conflito") throw new TRPCError({ code: "CONFLICT", message: "Já existe um período ativo para este ano nessas datas" });
+}

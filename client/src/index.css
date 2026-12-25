@@ -183,12 +183,6 @@
     background: linear-gradient(135deg, #003087 0%, #001a4d 100%);
   }
 
-  .pe-header-stripe {
-    background: linear-gradient(90deg, #003087 0%, #003087 65%, #F5C518 65%, #F5C518 82%, #C8102E 82%, #C8102E 100%);
-    height: 5px;
-    width: 100%;
-  }
-
   .classroom-badge {
     display: inline-flex;
     align-items: center;
@@ -199,31 +193,6 @@
     font-weight: 600;
     color: white;
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-  }
-
-  .elective-card {
-    background: white;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    transition: all 0.2s ease;
-  }
-
-  .elective-card:hover {
-    box-shadow: 0 4px 12px rgba(0,48,135,0.1);
-    border-color: oklch(0.27 0.12 255 / 30%);
-  }
-
-  .elective-card.enrolled {
-    border-color: oklch(0.27 0.12 255 / 40%);
-    background: oklch(0.27 0.12 255 / 4%);
-  }
-
-  .elective-card.full {
-    opacity: 0.75;
-    border-color: oklch(0.55 0.22 25 / 30%);
-    background: oklch(0.55 0.22 25 / 4%);
   }
 }
 
@@ -260,4 +229,12 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: "Montserrat", "Inter", sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -12,7 +12,17 @@ pnpm exec drizzle-kit migrate
 pnpm dev
 ```
 
-Abra `http://localhost:3000` ou a porta exibida no terminal. As migrações criam a estrutura do banco. Para testar a inscrição, cadastre turmas, eletivas e identidades fictícias em um banco separado. O painel administrativo aceita uma sessão de aluno com a função administrativa. As rotas da integração Manus também verificam a função administrativa na sessão correspondente.
+Abra `http://localhost:3000` ou a porta exibida no terminal. As migrações criam a estrutura do banco. Para testar a inscrição, cadastre turmas, eletivas e identidades fictícias em um banco separado. Para abrir o painel, entre com a matrícula de uma pessoa marcada com `isAdmin` na tabela `students` ou use uma conta Manus com a função `admin`. Não há senha separada para o painel.
+
+O parâmetro `allowPublicKeyRetrieval=true` aceita a chave do MySQL sem TLS. Use-o só no próprio computador ou na rede interna do Compose. Para um banco em outro servidor, conecte com TLS.
+
+## Regras de inscrição
+
+- O aluno vê as eletivas do ano e do curso da turma e escolhe uma.
+- Inscrição e cancelamento só funcionam com o período aberto. Depois disso, a mudança é feita pela administração.
+- Eletivas desativadas somem para os alunos e continuam no painel para reativação.
+- O limite de vagas não pode ficar abaixo do número de inscritos.
+- Após oito tentativas erradas, a matrícula espera até quinze minutos para entrar.
 
 ## Verificar
 
@@ -23,7 +33,7 @@ pnpm build
 pnpm start
 ```
 
-`docker-compose.yml` prepara MySQL, aplicação e Nginx. Use senhas próprias no ambiente, ajuste o domínio em `nginx.conf` e providencie os certificados para o proxy TLS. A implantação também precisa das migrações e dos dados iniciais do ambiente.
+`docker-compose.yml` prepara MySQL, aplicação e Nginx. Use senhas próprias no ambiente, ajuste o domínio em `nginx.conf` e providencie os certificados para o proxy TLS. As migrações rodam sozinhas antes de a aplicação iniciar. Fora do Compose, use `pnpm build && pnpm db:migrate`. A implantação ainda precisa dos dados iniciais do ambiente.
 
 ### Integração com MySQL descartável
 
@@ -39,7 +49,7 @@ Em um terminal Bash com Docker, Node.js 22 e pnpm 10.4.1, execute na raiz após 
     sleep 2
   done
   docker exec "$id" mysqladmin ping -h 127.0.0.1 --silent
-  export DATABASE_URL=mysql://runner:local_test@127.0.0.1:3306/app_test
+  export DATABASE_URL="mysql://runner:local_test@127.0.0.1:3306/app_test?allowPublicKeyRetrieval=true"
   pnpm exec drizzle-kit migrate
   pnpm test:integration
 )

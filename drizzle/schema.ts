@@ -8,6 +8,7 @@ import {
   date,
   boolean,
   tinyint,
+  index,
 } from "drizzle-orm/mysql-core";
 
 // ─── Users (Manus OAuth, for admin access) ───────────────────────────────────
@@ -92,7 +93,7 @@ export const enrollments = mysqlTable("enrollments", {
   studentId: int("studentId").notNull().unique(), // Each student can only be enrolled in ONE elective
   electiveId: int("electiveId").notNull(),
   enrolledAt: timestamp("enrolledAt").defaultNow().notNull(),
-});
+}, table => [index("enrollments_electiveId_idx").on(table.electiveId)]);
 
 export type Enrollment = typeof enrollments.$inferSelect;
 export type InsertEnrollment = typeof enrollments.$inferInsert;

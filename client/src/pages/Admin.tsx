@@ -8,13 +8,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  GraduationCap, Edit2, Users, BookOpen, ChevronRight, FileSpreadsheet,
+  Edit2, Users, BookOpen, ChevronRight, FileSpreadsheet,
   FileText, ArrowLeft, Loader2, School, Calendar, Plus, ToggleLeft,
   ToggleRight, Clock, CheckCircle2, XCircle, AlertCircle, ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import * as XLSX from "xlsx";
+import HistoryTab from "@/pages/admin/HistoryTab";
+import StudentsTab from "@/pages/admin/StudentsTab";
+import { escaparHtml, nomeDeAba } from "@/lib/relatorio";
 
 /* ─── PE Brand ─────────────────────────────────────────────────────────────── */
 const PE = {
@@ -52,7 +55,7 @@ function GovBar() {
 /* ─── Types ─────────────────────────────────────────────────────────────────── */
 interface ElectiveWithCount {
   id: number; name: string; teacherName: string; description?: string | null;
-  year: number; maxStudents: number; enrolledCount: number; isFull: boolean; isActive: boolean;
+  year: number; track: "ADM" | "DS"; maxStudents: number; enrolledCount: number; isFull: boolean; isActive: boolean;
 }
 interface EnrollmentPeriod {
   id: number; year: number; startDate: string | Date; endDate: string | Date; isActive: boolean;
@@ -85,7 +88,7 @@ function PeriodCard({ period, onToggle, onEdit }: { period: EnrollmentPeriod; on
               {st.icon}{st.label}
             </span>
           </div>
-          <div className="space-y-1.5 text-sm text-gray-500">
+          <div className="space-y-1.5 text-sm text-gray-600">
             <div className="flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
               <span><span className="font-medium text-gray-700">Início:</span> {fmtDate(period.startDate)}</span>
@@ -147,7 +150,7 @@ function PeriodFormDialog({ open, onClose, onSaved, existing }: { open: boolean;
               <Label className="text-sm font-semibold">Ano</Label>
               <div className="flex gap-2">
                 {[1,2,3].map(y => (
-                  <button key={y} type="button" onClick={() => setYear(y)}
+                  <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-bold border-2 transition-all"
                     style={year === y ? { background: PE.blue, color: "white", borderColor: PE.blue } : { background: "transparent", color: "#6b7280", borderColor: "#e5e7eb" }}>
                     {y}° Ano
@@ -157,12 +160,12 @@ function PeriodFormDialog({ open, onClose, onSaved, existing }: { open: boolean;
             </div>
           )}
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold">Início</Label>
-            <Input type="datetime-local" value={startDate} onChange={e => setStartDate(e.target.value)} className="rounded-xl h-11" />
+            <Label htmlFor="periodo-inicio" className="text-sm font-semibold">Início</Label>
+            <Input id="periodo-inicio" type="datetime-local" value={startDate} onChange={e => setStartDate(e.target.value)} className="rounded-xl h-11" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold">Fim</Label>
-            <Input type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} className="rounded-xl h-11" />
+            <Label htmlFor="periodo-fim" className="text-sm font-semibold">Fim</Label>
+            <Input id="periodo-fim" type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} className="rounded-xl h-11" />
           </div>
           {startDate && endDate && new Date(startDate) >= new Date(endDate) && (
             <div className="flex items-center gap-2 text-xs text-red-600 bg-red-50 p-3 rounded-xl">
@@ -199,7 +202,7 @@ function PeriodsTab() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-bold text-lg text-gray-900">Períodos de Inscrição</h3>
-          <p className="text-sm text-gray-400 mt-0.5">Gerencie quando cada ano pode se inscrever</p>
+          <p className="text-sm text-gray-600 mt-0.5">Gerencie quando cada ano pode se inscrever</p>
         </div>
         <Button className="rounded-xl border-0 text-white font-semibold" style={{ background: PE.blue }} onClick={() => setShowForm(true)}>
           <Plus className="w-4 h-4 mr-1.5" />Novo Período
@@ -210,7 +213,7 @@ function PeriodsTab() {
         <div className="text-center py-14 border-2 border-dashed border-gray-200 rounded-2xl">
           <Calendar className="w-12 h-12 mx-auto mb-4 text-gray-300" />
           <p className="font-bold text-gray-700">Nenhum período cadastrado</p>
-          <p className="text-sm text-gray-400 mt-1 mb-5">Sem período ativo os alunos não conseguem se inscrever</p>
+          <p className="text-sm text-gray-600 mt-1 mb-5">Sem período ativo os alunos não conseguem se inscrever</p>
           <Button className="rounded-xl border-0 text-white" style={{ background: PE.blue }} onClick={() => setShowForm(true)}>
             <Plus className="w-4 h-4 mr-2" />Criar primeiro período
           </Button>
@@ -220,7 +223,7 @@ function PeriodsTab() {
           <div key={year}>
             <h4 className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: PE.blue }}>{year}° Ano</h4>
             {byYear[year].length === 0
-              ? <div className="border-2 border-dashed border-gray-100 rounded-xl p-4 text-center text-xs text-gray-400">Sem períodos para o {year}° ano</div>
+              ? <div className="border-2 border-dashed border-gray-100 rounded-xl p-4 text-center text-xs text-gray-600">Sem períodos para o {year}° ano</div>
               : <div className="space-y-3">{byYear[year].map(p => <PeriodCard key={p.id} period={p} onToggle={() => toggleM.mutate({ id: p.id, isActive: !p.isActive })} onEdit={() => setEditing(p)} />)}</div>
             }
           </div>
@@ -240,6 +243,7 @@ function EditElectiveDialog({ elective, open, onClose, onSaved }: { elective: El
   const [description, setDescription] = useState(elective.description ?? "");
   const [maxStudents, setMaxStudents] = useState(elective.maxStudents);
   const updateM = trpc.admin.updateElective.useMutation({ onSuccess: () => { toast.success("Eletiva atualizada!"); onSaved(); onClose(); }, onError: e => toast.error(e.message) });
+  const deleteM = trpc.adminExtended.deleteElective.useMutation({ onSuccess: () => { toast.success("Eletiva excluída!"); onSaved(); onClose(); }, onError: e => toast.error(e.message) });
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -256,22 +260,89 @@ function EditElectiveDialog({ elective, open, onClose, onSaved }: { elective: El
             { label: "Descrição", value: description, set: setDescription },
           ].map(({ label, value, set }) => (
             <div key={label} className="space-y-1.5">
-              <Label className="text-sm font-semibold">{label}</Label>
-              <Input value={value} onChange={e => set(e.target.value)} className="rounded-xl h-11" />
+              <Label htmlFor={`editar-${label}`} className="text-sm font-semibold">{label}</Label>
+              <Input id={`editar-${label}`} value={value} onChange={e => set(e.target.value)} className="rounded-xl h-11" />
             </div>
           ))}
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold">Vagas máximas</Label>
-            <Input type="number" min={1} max={100} value={maxStudents} onChange={e => setMaxStudents(Number(e.target.value))} className="rounded-xl h-11" />
+            <Label htmlFor="editar-vagas" className="text-sm font-semibold">Vagas máximas</Label>
+            <Input id="editar-vagas" type="number" min={1} max={100} value={maxStudents} onChange={e => setMaxStudents(Number(e.target.value))} className="rounded-xl h-11" />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" className="rounded-xl" onClick={onClose}>Cancelar</Button>
+          {elective.enrolledCount === 0 && (
+            <Button variant="ghost" className="rounded-xl text-red-700 hover:text-red-800 sm:mr-auto" disabled={deleteM.isPending}
+              onClick={() => { if (confirm(`Excluir a eletiva ${elective.name}?`)) deleteM.mutate({ electiveId: elective.id }); }}>
+              Excluir
+            </Button>
+          )}
           <Button className="rounded-xl border-0 text-white" style={{ background: PE.blue }}
             onClick={() => updateM.mutate({ id: elective.id, name, teacherName, description, maxStudents })} disabled={updateM.isPending}>
             {updateM.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}Salvar
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Create Elective Dialog ─────────────────────────────────────────────────── */
+function CreateElectiveDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ name: "", teacherName: "", description: "", year: 1, track: "ADM" as "ADM" | "DS", maxStudents: 45 });
+  const createM = trpc.adminExtended.createElective.useMutation({
+    onSuccess: () => { toast.success("Eletiva criada!"); onSaved(); onClose(); },
+    onError: e => toast.error(e.message),
+  });
+  const campo = "w-full h-11 rounded-xl border border-input bg-transparent px-3 text-sm";
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-bold">
+            <Plus className="w-4 h-4" style={{ color: PE.blue }} />Nova Eletiva
+          </DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={e => { e.preventDefault(); createM.mutate(form); }}>
+          <div className="space-y-1.5">
+            <Label htmlFor="nova-nome">Nome da eletiva</Label>
+            <Input id="nova-nome" required maxLength={128} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="rounded-xl h-11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nova-professor">Professor(a)</Label>
+            <Input id="nova-professor" required maxLength={128} value={form.teacherName} onChange={e => setForm({ ...form, teacherName: e.target.value })} className="rounded-xl h-11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nova-descricao">Descrição</Label>
+            <Input id="nova-descricao" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="rounded-xl h-11" />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="nova-ano">Ano</Label>
+              <select id="nova-ano" value={form.year} onChange={e => setForm({ ...form, year: Number(e.target.value) })} className={campo}>
+                {[1, 2, 3].map(y => <option key={y} value={y}>{y}°</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nova-curso">Curso</Label>
+              <select id="nova-curso" value={form.track} onChange={e => setForm({ ...form, track: e.target.value as "ADM" | "DS" })} className={campo}>
+                <option>ADM</option>
+                <option>DS</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nova-vagas">Vagas</Label>
+              <Input id="nova-vagas" type="number" min={1} max={100} required value={form.maxStudents} onChange={e => setForm({ ...form, maxStudents: Number(e.target.value) })} className="rounded-xl h-11" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" className="rounded-xl" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" className="rounded-xl border-0 text-white" style={{ background: PE.blue }} disabled={createM.isPending}>
+              {createM.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}Criar eletiva
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -291,7 +362,7 @@ function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveI
         {isLoading ? (
           <div className="flex items-center justify-center py-10"><Loader2 className="w-6 h-6 animate-spin" style={{ color: PE.blue }} /></div>
         ) : students.length === 0 ? (
-          <div className="text-center py-10 text-gray-400"><Users className="w-10 h-10 mx-auto mb-3 opacity-20" /><p>Nenhum aluno inscrito</p></div>
+          <div className="text-center py-10 text-gray-600"><Users className="w-10 h-10 mx-auto mb-3 opacity-20" /><p>Nenhum aluno inscrito</p></div>
         ) : (
           <Table>
             <TableHeader>
@@ -300,11 +371,11 @@ function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveI
             <TableBody>
               {students.map((s, i) => (
                 <TableRow key={s.enrollmentId}>
-                  <TableCell className="text-gray-400 text-sm">{i + 1}</TableCell>
+                  <TableCell className="text-gray-600 text-sm">{i + 1}</TableCell>
                   <TableCell className="font-medium">{s.studentName}</TableCell>
                   <TableCell className="font-mono text-sm">{s.studentMatricula}</TableCell>
                   <TableCell>{s.classroom && <span className="classroom-badge" style={{ backgroundColor: s.classroom.colorHex }}>{s.classroom.name}</span>}</TableCell>
-                  <TableCell className="text-xs text-gray-400">{new Date(s.enrolledAt).toLocaleDateString("pt-BR")}</TableCell>
+                  <TableCell className="text-xs text-gray-600">{new Date(s.enrolledAt).toLocaleDateString("pt-BR")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -316,19 +387,23 @@ function StudentsDialog({ electiveId, electiveName, open, onClose }: { electiveI
 }
 
 /* ─── Elective Row ───────────────────────────────────────────────────────────── */
-function ElectiveRow({ elective, onEdit, onViewStudents }: { elective: ElectiveWithCount; onEdit: () => void; onViewStudents: () => void }) {
+function ElectiveRow({ elective, onEdit, onViewStudents, onToggle, isLoading }: { elective: ElectiveWithCount; onEdit: () => void; onViewStudents: () => void; onToggle: () => void; isLoading: boolean }) {
   const pct = Math.min((elective.enrolledCount / elective.maxStudents) * 100, 100);
   const barColor = pct >= 100 ? PE.red : pct >= 80 ? PE.yellow : PE.blue;
   return (
     <TableRow className="hover:bg-gray-50/70">
       <TableCell>
-        <p className="font-semibold text-sm text-gray-900">{elective.name}</p>
-        {elective.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{elective.description}</p>}
+        <p className="font-semibold text-sm text-gray-900">
+          {elective.name}
+          {!elective.isActive && <Badge variant="outline" className="ml-2 text-[10px] py-0 px-1.5">Desativada</Badge>}
+        </p>
+        {elective.description && <p className="text-xs text-gray-600 mt-0.5 line-clamp-1">{elective.description}</p>}
       </TableCell>
+      <TableCell className="text-sm text-gray-600">{elective.track}</TableCell>
       <TableCell className="text-sm text-gray-600">{elective.teacherName}</TableCell>
       <TableCell>
         <div className="space-y-1.5 min-w-[120px]">
-          <div className="flex justify-between text-xs text-gray-400">
+          <div className="flex justify-between text-xs text-gray-600">
             <span>{elective.enrolledCount}/{elective.maxStudents}</span>
             {elective.isFull && <Badge variant="destructive" className="text-[10px] py-0 px-1.5">Lotada</Badge>}
           </div>
@@ -345,6 +420,9 @@ function ElectiveRow({ elective, onEdit, onViewStudents }: { elective: ElectiveW
           <Button variant="ghost" size="sm" onClick={onEdit} className="h-8 px-2.5 rounded-lg text-xs hover:bg-gray-100">
             <Edit2 className="w-3.5 h-3.5 mr-1" />Editar
           </Button>
+          <Button variant="ghost" size="sm" onClick={onToggle} disabled={isLoading} className="h-8 px-2.5 rounded-lg text-xs hover:bg-gray-100">
+            {elective.isActive ? <><ToggleLeft className="w-3.5 h-3.5 mr-1" />Desativar</> : <><ToggleRight className="w-3.5 h-3.5 mr-1" />Ativar</>}
+          </Button>
         </div>
       </TableCell>
     </TableRow>
@@ -356,19 +434,23 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
   const [editingE, setEditingE] = useState<ElectiveWithCount | null>(null);
   const [viewingE, setViewingE] = useState<ElectiveWithCount | null>(null);
   const yearElectives = electives.filter(e => e.year === year);
+  const toggleM = trpc.admin.updateElective.useMutation({
+    onSuccess: () => { toast.success("Eletiva atualizada!"); onRefetch(); },
+    onError: e => toast.error(e.message),
+  });
 
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-bold text-base text-gray-900">{year}° Ano — Eletivas</h3>
-          <p className="text-xs text-gray-400">{yearElectives.length} eletiva(s)</p>
+          <p className="text-xs text-gray-600">{yearElectives.length} eletiva(s)</p>
         </div>
         <Badge variant="outline" className="text-xs">{yearElectives.reduce((a, e) => a + e.enrolledCount, 0)} inscritos</Badge>
       </div>
 
       {yearElectives.length === 0 ? (
-        <div className="text-center py-10 text-gray-400 border-2 border-dashed border-gray-100 rounded-2xl">
+        <div className="text-center py-10 text-gray-600 border-2 border-dashed border-gray-100 rounded-2xl">
           <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
           <p className="text-sm">Nenhuma eletiva para o {year}° ano</p>
         </div>
@@ -378,13 +460,14 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
             <TableHeader>
               <TableRow className="bg-gray-50/80">
                 <TableHead className="font-semibold text-gray-600">Eletiva</TableHead>
+                <TableHead className="font-semibold text-gray-600">Curso</TableHead>
                 <TableHead className="font-semibold text-gray-600">Professor(a)</TableHead>
                 <TableHead className="font-semibold text-gray-600">Vagas</TableHead>
                 <TableHead className="font-semibold text-gray-600">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {yearElectives.map(e => <ElectiveRow key={e.id} elective={e} onEdit={() => setEditingE(e)} onViewStudents={() => setViewingE(e)} />)}
+              {yearElectives.map(e => <ElectiveRow key={e.id} elective={e} onEdit={() => setEditingE(e)} onViewStudents={() => setViewingE(e)} onToggle={() => toggleM.mutate({ id: e.id, isActive: !e.isActive })} isLoading={toggleM.isPending} />)}
             </TableBody>
           </Table>
         </div>
@@ -399,11 +482,19 @@ function YearPanel({ year, electives, onRefetch }: { year: number; electives: El
 /* ─── Main Admin Page ────────────────────────────────────────────────────────── */
 export default function Admin() {
   const [, navigate] = useLocation();
-  const [password, setPassword] = useState("");
-  const [isAuth, setIsAuth] = useState(() => localStorage.getItem("admin_auth") === "eletiva_admin_2024");
+  const [creating, setCreating] = useState(false);
+  const utils = trpc.useUtils();
+  const { data: isAuth, isLoading: checking } = trpc.admin.access.useQuery(undefined, { retry: false });
+  const logoutM = trpc.studentAuth.logout.useMutation({
+    onSuccess: async () => {
+      await utils.invalidate();
+      navigate("/login");
+    },
+    onError: e => toast.error(e.message),
+  });
 
-  const { data: electives = [], isLoading, refetch } = trpc.admin.listElectives.useQuery(undefined, { enabled: isAuth });
-  const { data: report = [] } = trpc.admin.fullReport.useQuery(undefined, { enabled: isAuth });
+  const { data: electives = [], isLoading, refetch } = trpc.admin.listElectives.useQuery(undefined, { enabled: !!isAuth });
+  const { data: report = [] } = trpc.admin.fullReport.useQuery(undefined, { enabled: !!isAuth });
 
   /* ── Login Gate ── */
   if (!isAuth) {
@@ -419,7 +510,7 @@ export default function Admin() {
             </div>
             <div>
               <h1 className="text-white font-black text-xl tracking-tight leading-none">ELETIVA GIL</h1>
-              <p className="text-white/55 text-[11px] tracking-wide mt-0.5">Painel Administrativo</p>
+              <p className="text-white/80 text-[11px] tracking-wide mt-0.5">Painel Administrativo</p>
             </div>
           </div>
         </header>
@@ -433,39 +524,27 @@ export default function Admin() {
                 </div>
                 <div>
                   <h2 className="text-white font-bold text-lg leading-tight">Acesso Admin</h2>
-                  <p className="text-white/60 text-xs">Painel de Gerenciamento</p>
+                  <p className="text-white/80 text-xs">Painel de Gerenciamento</p>
                 </div>
               </div>
             </div>
             <PEStripe h="3px" />
-            <div className="px-7 py-6 space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-sm font-semibold text-gray-700">Senha de Administrador</Label>
-                <Input type="password" placeholder="Digite a senha" value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="h-12 rounded-xl border-gray-200"
-                  onKeyDown={e => {
-                    if (e.key === "Enter") {
-                      if (password === "eletiva_admin_2024") { localStorage.setItem("admin_auth", "eletiva_admin_2024"); setIsAuth(true); }
-                      else toast.error("Senha incorreta");
-                    }
-                  }}
-                />
-              </div>
-              <button
-                className="w-full py-3.5 rounded-xl font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                style={{ background: PE.blue, boxShadow: `0 4px 16px ${PE.blue}40` }}
-                onClick={() => {
-                  if (password === "eletiva_admin_2024") { localStorage.setItem("admin_auth", "eletiva_admin_2024"); setIsAuth(true); }
-                  else toast.error("Senha incorreta");
-                }}>
-                Entrar
-              </button>
-              <p className="text-xs text-center text-gray-400 pt-1">
-                <button className="hover:underline font-semibold" style={{ color: PE.blue }} onClick={() => navigate("/login")}>
-                  ← Voltar para o login de alunos
-                </button>
-              </p>
+            <div className="px-7 py-6 space-y-4 text-sm text-gray-600">
+              {checking ? (
+                <p role="status" className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />Conferindo seu acesso...
+                </p>
+              ) : (
+                <>
+                  <p>Entre com a matrícula de um administrador para abrir o painel.</p>
+                  <button
+                    className="w-full py-3.5 rounded-xl font-bold text-white transition-opacity hover:opacity-90"
+                    style={{ background: PE.blue }}
+                    onClick={() => navigate("/login")}>
+                    Ir para a entrada
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </main>
@@ -476,7 +555,7 @@ export default function Admin() {
               <img src="/images/governo.png" alt="" className="h-7 w-auto object-contain" onError={e => { (e.target as HTMLImageElement).style.display="none"; }} />
               <img src="/images/bandeira.png" alt="" className="h-6 w-auto object-contain rounded" onError={e => { (e.target as HTMLImageElement).style.display="none"; }} />
             </div>
-            <p className="text-white/50 text-xs">Governo do Estado de Pernambuco — Secretaria de Educação</p>
+            <p className="text-white/80 text-xs">Governo do Estado de Pernambuco — Secretaria de Educação</p>
           </div>
           <PEStripe h="4px" />
         </footer>
@@ -495,13 +574,14 @@ export default function Admin() {
         "Professor(a)": r.teacherName, "Data": new Date(r.enrolledAt).toLocaleDateString("pt-BR"),
       }))), `${year}° Ano`);
     }
-    const names = Array.from(new Set(report.map(r => r.electiveName)));
-    for (const n of names) {
-      const d = report.filter(r => r.electiveName === n);
+    const abas = new Set(["1° ano", "2° ano", "3° ano"]);
+    // Agrupa pelo id: eletivas de anos diferentes podem ter o mesmo nome
+    for (const id of Array.from(new Set(report.map(r => r.electiveId)))) {
+      const d = report.filter(r => r.electiveId === id);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d.map((r,i) => ({
         "#": i+1, Aluno: r.studentName, "Matrícula": r.studentMatricula, Turma: r.classroomName??"",
         Ano: `${r.classroomYear}° Ano`, Curso: r.classroomTrack??"", "Data": new Date(r.enrolledAt).toLocaleDateString("pt-BR"),
-      }))), n.substring(0,31));
+      }))), nomeDeAba(d[0].electiveName, abas));
     }
     XLSX.writeFile(wb, `eletivas_${new Date().toISOString().split("T")[0]}.xlsx`);
     toast.success("Planilha exportada!");
@@ -532,16 +612,19 @@ export default function Admin() {
       const names = Array.from(new Set(yd.map(r => r.electiveName)));
       for (const n of names) {
         const d = yd.filter(r => r.electiveName === n);
-        html += `<h3>${n} — ${d[0]?.teacherName??""} (${d.length} alunos)</h3>
+        html += `<h3>${escaparHtml(n)} — ${escaparHtml(d[0]?.teacherName)} (${d.length} alunos)</h3>
           <table><thead><tr><th>#</th><th>Aluno</th><th>Matrícula</th><th>Turma</th><th>Inscrito em</th></tr></thead><tbody>
-          ${d.map((r,i) => `<tr><td>${i+1}</td><td>${r.studentName}</td><td>${r.studentMatricula}</td><td>${r.classroomName??""}</td><td>${new Date(r.enrolledAt).toLocaleDateString("pt-BR")}</td></tr>`).join("")}
+          ${d.map((r,i) => `<tr><td>${i+1}</td><td>${escaparHtml(r.studentName)}</td><td>${escaparHtml(r.studentMatricula)}</td><td>${escaparHtml(r.classroomName)}</td><td>${new Date(r.enrolledAt).toLocaleDateString("pt-BR")}</td></tr>`).join("")}
           </tbody></table>`;
       }
     }
     html += `</body></html>`;
     const w = window.open("","_blank");
-    if (w) { w.document.write(html); w.document.close(); w.print(); }
-    toast.success("PDF aberto!");
+    if (!w) {
+      toast.error("Permita janelas neste site para abrir o relatório.");
+      return;
+    }
+    w.document.write(html); w.document.close(); w.print();
   };
 
   const totalEnrolled = electives.reduce((a, e) => a + e.enrolledCount, 0);
@@ -560,7 +643,7 @@ export default function Admin() {
             </div>
             <div>
               <h1 className="text-white font-black text-xl tracking-tight leading-none">ELETIVA GIL</h1>
-              <p className="text-white/55 text-[11px] tracking-wide mt-0.5 hidden sm:block">Painel Administrativo — ETE GIL RODRIGUES</p>
+              <p className="text-white/80 text-[11px] tracking-wide mt-0.5 hidden sm:block">Painel Administrativo — ETE GIL RODRIGUES</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -570,7 +653,7 @@ export default function Admin() {
               <ArrowLeft className="w-4 h-4 mr-1.5" /><span className="hidden sm:inline">Voltar</span>
             </Button>
             <Button variant="ghost" size="sm" className="text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
-              onClick={() => { localStorage.removeItem("admin_auth"); setIsAuth(false); }}>
+              onClick={() => logoutM.mutate()} disabled={logoutM.isPending}>
               Sair
             </Button>
           </div>
@@ -582,17 +665,17 @@ export default function Admin() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { label: "Eletivas", value: electives.length, icon: BookOpen, color: PE.blue },
+            { label: "Eletivas", value: electives.filter(e => e.isActive).length, icon: BookOpen, color: PE.blue },
             { label: "Inscrições", value: totalEnrolled, icon: Users, color: PE.blue },
             { label: "Lotadas", value: electives.filter(e => e.isFull).length, icon: School, color: PE.red },
-            { label: "Vagas Livres", value: electives.reduce((a, e) => a + (e.maxStudents - e.enrolledCount), 0), icon: ChevronRight, color: "#16a34a" },
+            { label: "Vagas Livres", value: electives.filter(e => e.isActive).reduce((a, e) => a + Math.max(e.maxStudents - e.enrolledCount, 0), 0), icon: ChevronRight, color: "#15803d" },
           ].map(s => (
             <div key={s.label} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style={{ background: s.color + "15" }}>
                 <s.icon className="w-4 h-4" style={{ color: s.color }} />
               </div>
               <p className="text-2xl font-black" style={{ color: s.color }}>{s.value}</p>
-              <p className="text-xs text-gray-400">{s.label}</p>
+              <p className="text-xs text-gray-600">{s.label}</p>
             </div>
           ))}
         </div>
@@ -606,7 +689,7 @@ export default function Admin() {
             style={{ color: PE.blue, borderColor: PE.blue }} disabled={!report.length}>
             <FileText className="w-4 h-4 mr-2" />Exportar PDF
           </Button>
-          {!report.length && <p className="text-xs text-gray-400 self-center">Sem inscrições registradas</p>}
+          {!report.length && <p className="text-xs text-gray-600 self-center">Sem inscrições registradas</p>}
         </div>
 
         {/* Tabs */}
@@ -616,7 +699,12 @@ export default function Admin() {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <Tabs defaultValue="periodos">
               <div className="px-6 pt-5 pb-0 border-b border-gray-100">
-                <h2 className="font-black text-gray-900 text-base mb-4">Gerenciamento</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-black text-gray-900 text-base">Gerenciamento</h2>
+                  <Button size="sm" className="rounded-xl border-0 text-white" style={{ background: PE.blue }} onClick={() => setCreating(true)}>
+                    <Plus className="w-4 h-4 mr-1.5" />Nova eletiva
+                  </Button>
+                </div>
                 <TabsList className="bg-gray-100/80 mb-0 h-auto gap-1 p-1 rounded-xl flex-wrap">
                   <TabsTrigger value="periodos" className="rounded-lg text-sm gap-1.5 data-[state=active]:shadow-sm">
                     <Calendar className="w-3.5 h-3.5" />Períodos
@@ -624,11 +712,17 @@ export default function Admin() {
                   {["1","2","3"].map(y => (
                     <TabsTrigger key={y} value={y} className="rounded-lg text-sm data-[state=active]:shadow-sm">{y}° Ano</TabsTrigger>
                   ))}
+                  <TabsTrigger value="alunos" className="rounded-lg text-sm gap-1.5 data-[state=active]:shadow-sm">
+                    <Users className="w-3.5 h-3.5" />Alunos
+                  </TabsTrigger>
                   <TabsTrigger value="all" className="rounded-lg text-sm data-[state=active]:shadow-sm">Todas</TabsTrigger>
+                  <TabsTrigger value="historico" className="rounded-lg text-sm data-[state=active]:shadow-sm">Histórico</TabsTrigger>
                 </TabsList>
               </div>
               <div className="p-6">
                 <TabsContent value="periodos"><PeriodsTab /></TabsContent>
+                <TabsContent value="alunos"><StudentsTab /></TabsContent>
+                <TabsContent value="historico"><HistoryTab /></TabsContent>
                 {[1,2,3].map(y => (
                   <TabsContent key={y} value={String(y)}>
                     <YearPanel year={y} electives={electives} onRefetch={refetch} />
@@ -650,6 +744,8 @@ export default function Admin() {
         )}
       </main>
 
+      {creating && <CreateElectiveDialog onClose={() => setCreating(false)} onSaved={refetch} />}
+
       {/* Footer */}
       <footer style={{ background: PE.blue }} className="mt-auto">
         <div className="container mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -660,7 +756,7 @@ export default function Admin() {
           </div>
           <div className="text-center sm:text-right">
             <p className="text-white font-semibold text-xs tracking-wide">ETE ADVOGADO JOSÉ DAVID GIL RODRIGUES</p>
-            <p className="text-white/50 text-[11px] mt-0.5">Governo do Estado de Pernambuco — Secretaria de Educação</p>
+            <p className="text-white/80 text-[11px] mt-0.5">Governo do Estado de Pernambuco — Secretaria de Educação</p>
           </div>
         </div>
         <PEStripe h="4px" />

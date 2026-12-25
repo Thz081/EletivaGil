@@ -11,7 +11,7 @@ describe("admin", () => {
     });
 
     await expect(caller.admin.fullReport()).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(caller.admin.listAllStudents()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.listStudents()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(caller.admin.updateElective({ id: 1, name: "Exemplo" }))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
