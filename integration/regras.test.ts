@@ -131,6 +131,26 @@ describe("administração", () => {
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
+  it("mantém o limite ao reduzir vagas e inscrever ao mesmo tempo", async () => {
+    const { caller: admin } = await novoAluno(true);
+    const primeiro = await novoAluno();
+    const segundo = await novoAluno();
+    const { electiveId } = await admin.adminExtended.createElective({
+      name: "Cinema", teacherName: "Docente", year: 2, track: "DS", maxStudents: 2,
+    });
+    await admin.adminExtended.moveStudentToElective({ studentId: primeiro.id, electiveId });
+    const resultados = await Promise.allSettled([
+      admin.adminExtended.moveStudentToElective({ studentId: segundo.id, electiveId }),
+      admin.admin.updateElective({ id: electiveId, maxStudents: 1 }),
+    ]);
+    expect(resultados.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    for (const r of resultados) {
+      if (r.status === "rejected") expect(["CONFLICT", "BAD_REQUEST"]).toContain(r.reason.code);
+    }
+    const turma = (await admin.admin.listElectives()).find(e => e.id === electiveId)!;
+    expect(turma.enrolledCount).toBe(turma.maxStudents);
+  });
+
   it("recusa período sobreposto ao que está ativo", async () => {
     const { caller: admin } = await novoAluno(true);
     const datas = { startDate: new Date(), endDate: new Date(Date.now() + 5 * hora) };
@@ -188,4 +208,15 @@ describe("entrada", () => {
     expect(resposta.success).toBe(true);
     expect(JSON.stringify(resposta)).not.toContain("2008");
   });
+});
+
+it("aceita somente um período quando duas criações coincidem", async () => {
+  const { caller } = await novoAluno(true);
+  const dados = { year: 1, startDate: new Date(), endDate: new Date(Date.now() + hora) };
+  const tentativas = await Promise.allSettled([
+    caller.admin.createPeriod(dados),
+    caller.admin.createPeriod(dados),
+  ]);
+  expect(tentativas.filter(t => t.status === "fulfilled")).toHaveLength(1);
+  expect(tentativas.find(t => t.status === "rejected")).toMatchObject({ reason: { code: "CONFLICT" } });
 });
